@@ -39,7 +39,7 @@ def journal_status(journal_path: Optional[str] = None, tail: int = 20) -> Dict[s
 
 
 def market_hours(symbol: str = "", allow_outside: bool = False,
-                 entry_cutoff: str = "14:45", now: Optional[Any] = None) -> Dict[str, Any]:
+                 entry_cutoff: str = "15:15", now: Optional[Any] = None) -> Dict[str, Any]:
     """Is the continuous session open for new entries? Refused on any failure. Never raises."""
     try:
         gate = load("core.supervisor").market_hours_gate

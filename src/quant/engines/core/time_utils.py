@@ -4,6 +4,7 @@ time_utils.py — IST time helpers used by POV cutoff/squareoff.
 No SDK calls here. Pure utility functions.
 """
 from datetime import datetime, time as dtime
+from pathlib import Path
 try:
     from zoneinfo import ZoneInfo
     IST = ZoneInfo("Asia/Kolkata")
@@ -51,48 +52,35 @@ def is_past_cutoff(value: str, now: datetime | None = None) -> bool:
 SESSION_OPEN = dtime(9, 15)
 SESSION_CLOSE = dtime(15, 30)
 #: Operators should be able to stop NEW entries well before the close.
-DEFAULT_ENTRY_CUTOFF = "14:45"
+DEFAULT_ENTRY_CUTOFF = "15:15"
 
-#: Exchange holidays. Deliberately EMPTY: a hardcoded list silently rots and a
-#: wrong entry is worse than none (it would block a real session). The
-#: authoritative list is published by NSE each year; load it into
-#: ``Blue_engine/input/market_holidays.json`` as ``["2026-10-31", ...]``.
-_HOLIDAY_PATH = None
-
-
-def _holiday_set() -> set:
-    """Read the optional holiday file. Missing/invalid file means "no list"."""
-    global _HOLIDAY_PATH
-    if _HOLIDAY_PATH is None:
-        from pathlib import Path
-        _HOLIDAY_PATH = (Path(__file__).resolve().parents[1] / "input"
-                         / "market_holidays.json")
-    try:
-        import json
-        raw = json.loads(_HOLIDAY_PATH.read_text(encoding="utf-8"))
-        if isinstance(raw, dict):
-            raw = raw.get("dates") or raw.get("holidays") or []
-        return {str(d).strip() for d in (raw or []) if str(d).strip()}
-    except Exception:
-        return set()
+#: Holiday calendar the live path reads (OpenAlgo-fed, config/calendar/holidays.csv).
+#: Tests replace this path. Resolved from the repo root, not the working directory.
+HOLIDAY_CSV = Path(__file__).resolve().parents[4] / "config" / "calendar" / "holidays.csv"
 
 
 def is_trading_day(now: datetime | None = None) -> tuple[bool, str]:
-    """Is today a weekday that is not on the holiday list?
+    """Is today an open trading day? FAILS CLOSED (plan 2026-11-29).
 
-    Returns ``(ok, reason)``. The holiday file is optional; when absent the
-    check is weekday-only and the reason says so, so an operator is never told
-    "holiday verified" when it was not.
+    Closed on a weekend, on a listed holiday, and whenever the holiday calendar cannot
+    be read or does not cover today through today + 7 days. A day opens only when the
+    calendar is verified. Returns ``(ok, reason)``.
     """
+    from quant.core.calendar import TradingCalendar
+
     now = now or ist_now()
     if now.weekday() >= 5:                       # Sat=5, Sun=6
         return False, f"{now.strftime('%A')} - market closed"
-    holidays = _holiday_set()
-    if not holidays:
-        return True, "weekday (no holiday file loaded)"
-    if now.strftime("%Y-%m-%d") in holidays:
+    try:
+        cal = TradingCalendar.from_csv(HOLIDAY_CSV, as_of=now.date())
+    except Exception as exc:
+        return False, f"holiday calendar unreadable ({type(exc).__name__}) - no new trading"
+    if not cal.verified:
+        return False, (f"holiday calendar not verified from {now.date()} "
+                       "(needs 7 days ahead) - no new trading")
+    if not cal.is_trading_day(now.date()):
         return False, f"{now.strftime('%Y-%m-%d')} is an exchange holiday"
-    return True, "weekday"
+    return True, "trading day (holiday calendar verified)"
 
 
 def market_session_state(now: datetime | None = None,

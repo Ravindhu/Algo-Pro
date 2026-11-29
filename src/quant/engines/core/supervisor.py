@@ -585,7 +585,7 @@ def broker_session_gate(client, symbol: str = "", exchange: str = "NSE"
 
 
 def market_hours_gate(symbol: str = "", allow_outside: bool = False,
-                      entry_cutoff: str = "14:45",
+                      entry_cutoff: str = "15:15",
                       now: Optional[Any] = None) -> GateResult:
     """Gate: start the engine only inside the continuous trading session.
 
@@ -605,7 +605,7 @@ def market_hours_gate(symbol: str = "", allow_outside: bool = False,
 def build_default_gates(client, host: str, symbol: str, exchange: str,
                         strategy_tags: Optional[List[str]] = None,
                         *, paper: bool = False,
-                        entry_cutoff: str = "14:45"
+                        entry_cutoff: str = "15:15"
                         ) -> List[Callable[[], GateResult]]:
     """The gate chain, in order. Stops at the first failure.
 
