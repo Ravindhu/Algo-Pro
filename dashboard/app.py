@@ -444,6 +444,8 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
 
     # ---------------- accounts, schedule, engine, infrastructure ----------------
     SESSION_COOKIE = "algo_session"
+    login_limiter = accounts.AttemptLimiter(max_attempts=10, window_seconds=600)  # per client address
+    openalgo_last_open = [0.0]  # cooldown for the OpenAlgo handoff (seconds since epoch)
 
     # Env DASHBOARD_SESSION_SECRET wins and is never rotated (an explicit pin).
     # Otherwise the key lives in data/session_secret.key and is rotated automatically
@@ -524,7 +526,8 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         threading.Thread(target=_fa_loop, daemon=True, name="full-auto").start()
 
     def signed_in(request: Request) -> Optional[str]:
-        return accounts.read_session(request.cookies.get(SESSION_COOKIE, ""), session_secret())
+        return accounts.read_session(request.cookies.get(SESSION_COOKIE, ""), session_secret(),
+                                     users_path=paths["users"])
 
     def owner_denied(request: Request):
         """None only for the signed-in owner. Every write uses the account login (no API token).
@@ -548,8 +551,16 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
                              "totp_enabled": accounts.totp_pending(name) if name else False,
                              "login_enabled": True})
 
+    def cookie_secure(request: Request) -> bool:
+        """Secure flag on the session cookie: on for HTTPS, or when DASHBOARD_COOKIE_SECURE=1 behind a proxy."""
+        return request.url.scheme == "https" or os.environ.get("DASHBOARD_COOKIE_SECURE", "") == "1"
+
     @app.post("/api/account/login")
     async def account_login(request: Request):
+        client = request.client.host if request.client else "unknown"
+        if not login_limiter.allow(client):
+            return JSONResponse({"error": "too many sign-in attempts from this address; wait 10 minutes"},
+                                status_code=429)
         if not session_secret():
             return JSONResponse({"error": "account login is off: DASHBOARD_SESSION_SECRET is not set"},
                                 status_code=503)
@@ -566,9 +577,10 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         AuditLog(paths["audit"]).append("account_login", {"accepted": ok, "reason": reason,
                                                          "name": name[:32], "actor": ACTOR})
         if not ok:
-            status = 401 if reason != "totp_required" else 403
-            return JSONResponse({"error": reason, "totp_required": reason == "totp_required"},
-                                status_code=status)
+            # The 2FA field shows when the account has 2FA, never because the password was right.
+            return JSONResponse({"error": reason,
+                                 "totp_required": accounts.totp_pending(name, paths["users"])},
+                                status_code=401)
         thread = threading.Thread(target=login_after_signin, args=(name[:32], paths["audit"]),
                                  daemon=True)
         import quant.core.broker_signin as signin_mod
@@ -594,8 +606,11 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         response = JSONResponse({"signed_in": name,
                                  "role": accounts.account_role(name, paths["users"]),
                                  "avatar": (accounts.avatar_file(name) is not None)})
-        response.set_cookie(SESSION_COOKIE, accounts.make_session(name, session_secret()),
-                            httponly=True, samesite="strict", max_age=accounts.SESSION_TTL)
+        response.set_cookie(SESSION_COOKIE,
+                            accounts.make_session(name, session_secret(),
+                                                  epoch=accounts.session_epoch(name, paths["users"])),
+                            httponly=True, samesite="strict", secure=cookie_secure(request),
+                            max_age=accounts.SESSION_TTL)
         return response
 
     @app.post("/api/account/signup")
@@ -759,7 +774,10 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         return JSONResponse({"removed": removed})
 
     @app.post("/api/account/logout")
-    def account_logout():
+    def account_logout(request: Request):
+        name = signed_in(request)
+        if name:
+            accounts.revoke_sessions(name, paths["users"])  # a copied cookie stops working at once
         response = JSONResponse({"signed_in": None})
         response.delete_cookie(SESSION_COOKIE)
         return response
@@ -869,7 +887,7 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
                                          "reason": reason[:200], "actor": owner[:32]})
         return JSONResponse({"ok": ok, "reason": reason}, status_code=200 if ok else 422)
 
-    @app.get("/api/openalgo/open")
+    @app.post("/api/openalgo/open")
     async def openalgo_open(request: Request):
         """Owner button: sign in to OpenAlgo now and open its /dashboard already signed in.
 
@@ -877,15 +895,18 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         session cookie to this browser and redirects to OpenAlgo's dashboard. On failure it returns
         a JSON error and sets no cookie. The cookie value is never logged or shown on a page.
         """
+        denied = owner_denied(request)
+        if denied is not None:
+            return denied
         from starlette.concurrency import run_in_threadpool
         from fastapi.responses import RedirectResponse
         from quant.core.autostart import (OPENALGO_BASE_URL, OPENALGO_COOKIE_NAME,
                                           OPENALGO_DASHBOARD_URL, openalgo_handoff_cookie)
         from quant.engines.core.broker_auth import AuthResult, BrokerAuth
 
-        denied = owner_denied(request)
-        if denied is not None:
-            return denied
+        if time.time() - openalgo_last_open[0] < 60:
+            return JSONResponse({"error": "wait a minute before opening OpenAlgo again"}, status_code=429)
+        openalgo_last_open[0] = time.time()
         actor = (signed_in(request) or "")[:32]
 
         def _login():

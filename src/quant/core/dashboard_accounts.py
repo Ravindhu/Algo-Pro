@@ -4,8 +4,8 @@ Status: PHASE 3 IMPLEMENTED (accounts and signed cookies; tests in tests/unit/te
 Plan: SCHEDULER_PLAN.md (deleted 2026-11-20, in git history) (Accounts section).
 
 * Passwords are never stored. Only a PBKDF2-SHA256 hash with a per-user salt.
-* After 5 wrong passwords an account is locked for 15 minutes.
-* A session cookie is "name|expiry" signed with HMAC-SHA256 using
+* After 5 failed sign-ins (wrong password or wrong 2FA code) an account is locked for 15 minutes.
+* A session cookie is "name|expiry|epoch" signed with HMAC-SHA256 using
   DASHBOARD_SESSION_SECRET. With no secret, account login is refused (fail closed).
 * The users file is runtime state (data/dashboard_users.json, git-ignored).
 """
@@ -18,9 +18,10 @@ import os
 import re
 import secrets
 import tempfile
+import threading
 import time
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import base64
 import struct
@@ -119,6 +120,7 @@ def reset_password(name: str, token: str, new_password: str,
         return False, f"password must be at least {MIN_PASSWORD} characters"
     record.pop("reset", None)
     record.update(hash_password(new_password))
+    record["session_epoch"] = int(record.get("session_epoch", 0)) + 1
     record["failures"] = 0
     record["locked_until"] = 0
     users[name] = record
@@ -136,6 +138,7 @@ def change_password(name: str, old_password: str, new_password: str,
     if len(new_password or "") < MIN_PASSWORD:
         return False, f"password must be at least {MIN_PASSWORD} characters"
     record.update(hash_password(new_password))
+    record["session_epoch"] = int(record.get("session_epoch", 0)) + 1
     users[name] = record
     _write(path, users)
     return True, "ok"
@@ -359,13 +362,17 @@ def _write(path: Path, users: Dict[str, dict]) -> None:
         raise
 
 
+GENERIC_FAILURE = "sign-in failed: check the name, password and 2FA code, or try again later"
+
+
 def verify_login(name: str, password: str, path: Path = DEFAULT_USERS, now: Optional[float] = None,
                  totp_code: str = "") -> Tuple[bool, str]:
-    """(ok, reason). The reason never says whether the name exists.
+    """(ok, reason). Every failure returns the same GENERIC_FAILURE text.
 
-    When the account has a TOTP secret enrolled, a correct password alone is
-    NOT enough: the current 6-digit code from the authenticator is required
-    too ("totp_required" is returned so the UI can show the code field).
+    The text never says which factor was wrong, whether the name exists, or whether the account is
+    locked. Both factors are checked on every attempt (password first, then the 2FA code, even when the
+    password is wrong), so timing does not show which one failed. A wrong password and a wrong 2FA code
+    both count toward the lockout, and a locked account never signs in.
     """
     stamp = time.time() if now is None else now
     users = _read(path)
@@ -373,46 +380,97 @@ def verify_login(name: str, password: str, path: Path = DEFAULT_USERS, now: Opti
     if record is None:
         # Spend the same work as a real check, so timing does not reveal names.
         hash_password(password or "x")
-        return False, "invalid name or password"
-    if record.get("locked_until", 0) > stamp:
-        return False, "account is locked after too many failures; try again later"
+        return False, GENERIC_FAILURE
+    password_ok = _check(password or "", record)
     secret = str(record.get("totp_secret") or "")
-    if secret and not totp_verify(secret, totp_code, now=stamp):
-        return False, "totp_required"
-    if _check(password or "", record):
+    totp_ok = (not secret) or totp_verify(secret, totp_code, now=stamp)
+    locked = record.get("locked_until", 0) > stamp
+    if not locked and password_ok and totp_ok:
         record["failures"] = 0
         record["locked_until"] = 0
         users[name] = record
         _write(path, users)
         return True, "ok"
-    record["failures"] = int(record.get("failures", 0)) + 1
-    if record["failures"] >= MAX_FAILURES:
-        record["locked_until"] = int(stamp) + LOCK_SECONDS
-        record["failures"] = 0
+    if not locked:
+        record["failures"] = int(record.get("failures", 0)) + 1
+        if record["failures"] >= MAX_FAILURES:
+            record["locked_until"] = int(stamp) + LOCK_SECONDS
+            record["failures"] = 0
+        users[name] = record
+        _write(path, users)
+    return False, GENERIC_FAILURE
+
+
+class AttemptLimiter:
+    """Sliding-window limit on sign-in attempts per key (the client address). In memory; resets on restart."""
+
+    def __init__(self, max_attempts: int = 10, window_seconds: float = 600.0) -> None:
+        self.max_attempts = int(max_attempts)
+        self.window = float(window_seconds)
+        self._hits: Dict[str, List[float]] = {}
+        self._lock = threading.Lock()
+
+    def allow(self, key: str, now: Optional[float] = None) -> bool:
+        """True and records the attempt while the key is under the limit; False when it is over."""
+        stamp = time.time() if now is None else now
+        with self._lock:
+            recent = [t for t in self._hits.get(key, []) if t > stamp - self.window]
+            if len(recent) >= self.max_attempts:
+                self._hits[key] = recent
+                return False
+            recent.append(stamp)
+            self._hits[key] = recent
+            return True
+
+
+def session_epoch(name: str, path: Path = DEFAULT_USERS) -> int:
+    """The account's session generation. Bumped to end every session of that account."""
+    record = _read(path).get(name) or {}
+    return int(record.get("session_epoch", 0))
+
+
+def revoke_sessions(name: str, path: Path = DEFAULT_USERS) -> bool:
+    """End every signed session of this account (logout, password change, reset)."""
+    users = _read(path)
+    record = users.get(name)
+    if record is None:
+        return False
+    record["session_epoch"] = int(record.get("session_epoch", 0)) + 1
     users[name] = record
     _write(path, users)
-    return False, "invalid name or password"
+    return True
 
 
-def make_session(name: str, secret: str, now: Optional[float] = None) -> str:
+def make_session(name: str, secret: str, now: Optional[float] = None, epoch: int = 0) -> str:
     expiry = int((time.time() if now is None else now) + SESSION_TTL)
-    payload = f"{name}|{expiry}"
+    payload = f"{name}|{expiry}|{int(epoch)}"
     sig = hmac.new(secret.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
     return f"{payload}.{sig}"
 
 
-def read_session(value: str, secret: str, now: Optional[float] = None) -> Optional[str]:
-    """The account name if the cookie is genuine and not expired, else None."""
+def read_session(value: str, secret: str, now: Optional[float] = None,
+                 users_path: Optional[Path] = None) -> Optional[str]:
+    """The account name if the cookie is genuine, not expired and (when users_path is given) not revoked."""
     if not secret or not value or "." not in value:
         return None
     payload, _, sig = value.rpartition(".")
     expected = hmac.new(secret.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(sig, expected):
         return None
-    name, _, expiry = payload.partition("|")
+    parts = payload.split("|")
+    if len(parts) != 3:
+        return None
+    name, expiry, epoch = parts
     try:
         if int(expiry) < int(time.time() if now is None else now):
             return None
+        epoch_value = int(epoch)
     except ValueError:
         return None
-    return name or None
+    if not name:
+        return None
+    if users_path is not None:
+        record = _read(Path(users_path)).get(name)
+        if record is None or int(record.get("session_epoch", 0)) != epoch_value:
+            return None
+    return name

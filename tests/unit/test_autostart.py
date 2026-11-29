@@ -126,8 +126,8 @@ def test_scheduled_jobs_have_no_time_limit_and_ignore_duplicates():
 def test_dashboard_has_openalgo_button_opens_handoff_route():
     html = (ROOT / "dashboard" / "main_dashboard.html").read_text(encoding="utf-8")
     assert 'id="oabtn"' in html
-    # the button opens the owner-only handoff route, which signs the browser in to OpenAlgo
-    assert 'window.open("/api/openalgo/open"' in html
+    # the button POSTs to the owner-only handoff route, which signs the browser in to OpenAlgo
+    assert 'f.action = "/api/openalgo/open"' in html and 'f.method = "POST"' in html
     # main header, next to the brand, not beside SANDBOX
     assert html.index('id="oabtn"') < html.index('id="sbbtn"')
 
@@ -160,7 +160,7 @@ def test_handoff_cookie_ignores_other_names_and_remote_hosts():
 
 def test_handoff_route_is_owner_only_and_never_logs_cookie():
     text = (ROOT / "dashboard" / "app.py").read_text(encoding="utf-8")
-    start = text.index('@app.get("/api/openalgo/open")')
+    start = text.index('@app.post("/api/openalgo/open")')
     body = text[start:text.index('@app.post("/api/engine/start")')]
     assert "owner_denied(request)" in body
     assert "set_cookie(" in body and "httponly=True" in body

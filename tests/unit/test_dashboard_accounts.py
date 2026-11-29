@@ -42,7 +42,7 @@ def test_login_right_and_wrong_password(tmp_path):
     acc.create_user("Ravindhu", PW, path, now=1000)
     assert acc.verify_login("Ravindhu", PW, path, now=1001) == (True, "ok")
     ok, reason = acc.verify_login("Ravindhu", "wrong-password-xx", path, now=1002)
-    assert ok is False and reason == "invalid name or password"
+    assert ok is False and reason == acc.GENERIC_FAILURE
 
 
 def test_unknown_name_gives_same_message_as_wrong_password(tmp_path):
@@ -61,7 +61,7 @@ def test_lockout_after_five_failures_then_expires(tmp_path):
         acc.verify_login("Ravindhu", "wrong-password-xx", path, now=t)
     # locked: even the right password is refused during the window
     ok, reason = acc.verify_login("Ravindhu", PW, path, now=t + 10)
-    assert ok is False and "locked" in reason
+    assert ok is False and reason == acc.GENERIC_FAILURE
     # after the window the right password works again
     assert acc.verify_login("Ravindhu", PW, path, now=t + acc.LOCK_SECONDS + 1) == (True, "ok")
 
@@ -204,7 +204,7 @@ def test_totp_enroll_verify_and_login_gate(tmp_path):
     code = acc.totp_now(secret, now=now)
     # password alone is no longer enough
     ok, reason = acc.verify_login("Ravi", PW, path, now=now)
-    assert not ok and reason == "totp_required"
+    assert not ok and reason == acc.GENERIC_FAILURE and acc.totp_pending("Ravi", path)
     # password + current code opens
     assert acc.verify_login("Ravi", PW, path, now=now, totp_code=code)[0]
     # adjacent window is accepted (+/- 30 s drift)
@@ -254,3 +254,57 @@ def test_remove_viewers_missing_file_is_a_no_op(tmp_path):
     path = tmp_path / "missing.json"
     assert acc.remove_viewer_accounts(path, dry_run=False) == []
     assert not path.exists()
+
+
+def test_wrong_totp_counts_toward_lockout(tmp_path):
+    path = tmp_path / "users.json"
+    acc.create_user("Ravi", PW, path, now=1000)
+    secret = acc.generate_totp_secret()
+    acc.totp_enroll("Ravi", secret, path)
+    now = 1_700_000_000.0
+    bad = "000000" if acc.totp_now(secret, now=now) != "000000" else "111111"
+    for _ in range(acc.MAX_FAILURES):
+        assert acc.verify_login("Ravi", PW, path, now=now, totp_code=bad)[0] is False
+    # locked: even the right password and the right code are refused during the window
+    good = acc.totp_now(secret, now=now)
+    assert acc.verify_login("Ravi", PW, path, now=now + 1, totp_code=good) == (False, acc.GENERIC_FAILURE)
+
+
+def test_wrong_password_and_wrong_totp_give_the_same_reason(tmp_path):
+    path = tmp_path / "users.json"
+    acc.create_user("Ravi", PW, path, now=1000)
+    secret = acc.generate_totp_secret()
+    acc.totp_enroll("Ravi", secret, path)
+    now = 1_700_000_000.0
+    code = acc.totp_now(secret, now=now)
+    bad = "000000" if code != "000000" else "111111"
+    reasons = {
+        acc.verify_login("Ravi", "wrong-password-xx", path, now=now, totp_code=code)[1],
+        acc.verify_login("Ravi", PW, path, now=now, totp_code=bad)[1],
+        acc.verify_login("nobody", PW, path, now=now, totp_code=code)[1],
+    }
+    assert reasons == {acc.GENERIC_FAILURE}
+
+
+def test_revoked_session_stops_working_and_password_change_ends_sessions(tmp_path):
+    path = tmp_path / "users.json"
+    acc.create_user("Ravi", PW, path, now=1000)
+    secret = "s" * 32
+    cookie = acc.make_session("Ravi", secret, now=1000, epoch=acc.session_epoch("Ravi", path))
+    assert acc.read_session(cookie, secret, now=1001, users_path=path) == "Ravi"
+    assert acc.revoke_sessions("Ravi", path) is True
+    assert acc.read_session(cookie, secret, now=1001, users_path=path) is None
+    # a session made after the revoke works again
+    fresh = acc.make_session("Ravi", secret, now=1002, epoch=acc.session_epoch("Ravi", path))
+    assert acc.read_session(fresh, secret, now=1003, users_path=path) == "Ravi"
+    # changing the password ends it too
+    assert acc.change_password("Ravi", PW, "new-password-99", path)[0]
+    assert acc.read_session(fresh, secret, now=1004, users_path=path) is None
+
+
+def test_attempt_limiter_blocks_then_resets_after_window():
+    limiter = acc.AttemptLimiter(max_attempts=3, window_seconds=60)
+    assert [limiter.allow("1.2.3.4", now=100) for _ in range(3)] == [True, True, True]
+    assert limiter.allow("1.2.3.4", now=101) is False
+    assert limiter.allow("5.6.7.8", now=101) is True  # other addresses are not affected
+    assert limiter.allow("1.2.3.4", now=161) is True  # window has passed
