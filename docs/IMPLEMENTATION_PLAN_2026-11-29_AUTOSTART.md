@@ -24,7 +24,7 @@ Reading the code (not the docs) showed:
 ## Not changed (owner decisions)
 - Full Auto is NOT switched on by the code; the owner runs `full_auto_switch.py --on` on the owner PC.
 - Scheduled jobs are NOT registered in this sandbox (docs/Agent/runalgo.md section 6).
-- Credential store (.env vs data/secrets.enc) is not changed: owner decision E, still open.
+- Owner decision E (2026-11-30): broker credentials stay in .env; not moved to data/secrets.enc.
 - Live trading is not touched.
 
 ## Tests
