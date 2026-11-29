@@ -9,3 +9,7 @@ Not moved: `src/quant/engines/core/time_utils.py`. Its `is_trading_day` still re
 Blue holiday file (`market_holidays.json`) that does not exist in this repo, so it treats every
 weekday as open. The supervisor's market-hours gate uses it (`market_session_state`). This must
 be switched to `quant/core/calendar.py` before live. Open item.
+
+## Moved 2026-11-29: NSE holiday fetch
+- `fetch_nse_holidays.py`: fetched NSE's public holiday API. Replaced by the OpenAlgo market calendar
+  (POST /api/v1/market/holidays) in `src/quant/data/holiday_refresh.py` (owner decision).

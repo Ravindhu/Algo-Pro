@@ -54,6 +54,16 @@ Owner decisions (2026-11-29):
   on failure; raises the popup flag.
 - Fetch validation rejects an empty or wrong-year response.
 
+## Owner decision 2026-11-29 (source change)
+- Holiday source is the OpenAlgo market calendar (POST /api/v1/market/holidays, the platform's own
+  holiday data), NOT the NSE public API. scripts/research/fetch_nse_holidays.py is no longer used and is
+  moved to Temp/Stag/old_calendar.
+- Closures used for our calendar: holiday_type TRADING_HOLIDAY with NSE in closed_exchanges.
+  SPECIAL_SESSION (Muhurat) and other types are not closures.
+- OpenAlgo has no 2027 rows seeded yet. A missing year leaves the calendar stale, so live stays refused.
+  That is the intended fail-closed result.
+- src/quant/openalgo_platform/utils/trading_calendar.py stays where it is (it is the platform's universe file).
+
 ## Status
 - 2026-11-29 cleanup: src/quant/core/session_clock.py and its test moved to Temp/Stag/old_calendar (unused; nothing in the live path imported it). Open: src/quant/engines/core/time_utils.py is_trading_day reads a missing Blue holiday file and treats weekdays as open. The supervisor market-hours gate (market_session_state) uses it. Switch it to quant/core/calendar.py before live.
 - Phase 1 DONE (2026-11-29): calendar.py covers today..today+7 (IST); a year is covered when the file has rows for it; stale = not verified. Live refusal text updated. tests/unit/test_calendar_window.py (6 tests). Full suite 2890 passed.

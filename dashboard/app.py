@@ -565,10 +565,12 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
             threading.Thread(target=owner_signin_job,
                              args=(name[:32], paths["audit"], ROOT / "data" / "screened" / "last_screen.json"),
                              daemon=True).start()
-            # Owner login refreshes the NSE holiday list when it is 7+ days old (plan 2026-11-29).
+            # Owner login refreshes the holiday list from OpenAlgo when it is 7+ days old (plan 2026-11-29).
             from quant.data.holiday_refresh import run_if_due
             threading.Thread(target=run_if_due, daemon=True, kwargs={
-                "fetch_script": ROOT / "scripts" / "research" / "fetch_nse_holidays.py",
+                "base_url": os.environ.get("OPENALGO_URL", "http://127.0.0.1:5000"),
+                "api_key_provider": OpenAlgoClient.api_key_from_env,
+                "transport": http_transport,
                 "csv_path": ROOT / "config" / "calendar" / "holidays.csv",
                 "state_path": ROOT / "data" / "calendar" / "fetch_state.json",
                 "audit_append": lambda kind, data: AuditLog(paths["audit"]).append(kind, data),
