@@ -827,14 +827,20 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
             return denied
         body = await _json_body(request)
         name, value, code = body.get("name"), body.get("value"), body.get("totp_code")
-        if not all(isinstance(x, str) for x in (name, value, code)):
+        clearing = body.get("clear") is True  # {"clear": true} removes the saved value
+        if not isinstance(name, str) or not isinstance(code, str) or (not clearing and not isinstance(value, str)):
             return JSONResponse({"error": "name, value and totp_code are required"}, status_code=422)
         from quant.core import credential_update
         owner = signed_in(request) or ""
-        ok, reason = credential_update.update(name, value, owner=owner, totp_code=code,
-                                              users_path=paths["users"])
-        AuditLog(paths["audit"]).append("credential_update", {"name": name[:40], "ok": ok,
-                                                             "reason": reason[:200], "actor": owner[:32]})
+        if clearing:
+            ok, reason = credential_update.clear(name, owner=owner, totp_code=code,
+                                                 users_path=paths["users"])
+        else:
+            ok, reason = credential_update.update(name, value, owner=owner, totp_code=code,
+                                                  users_path=paths["users"])
+        AuditLog(paths["audit"]).append("credential_clear" if clearing else "credential_update",
+                                        {"name": name[:40], "ok": ok,
+                                         "reason": reason[:200], "actor": owner[:32]})
         return JSONResponse({"ok": ok, "reason": reason}, status_code=200 if ok else 422)
 
     @app.post("/api/engine/start")

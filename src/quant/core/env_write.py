@@ -37,7 +37,7 @@ import threading
 from pathlib import Path
 from typing import Dict, Mapping
 
-__all__ = ["EnvWriteError", "ENV_WRITE_LOCK", "write_env_values", "set_quoted"]
+__all__ = ["EnvWriteError", "ENV_WRITE_LOCK", "write_env_values", "remove_env_value", "set_quoted"]
 
 #: One lock for every .env writer in this process. Reentrant: a caller that holds it
 #: across its own read-modify-write can still call ``write_env_values``.
@@ -144,6 +144,30 @@ def write_env_values(path, updates: Mapping[str, str]) -> None:
                 lines.append(new_line + eol)
 
         _atomic_write(target, "".join(lines))
+
+
+def remove_env_value(path, key: str) -> bool:
+    """Delete every line that assigns ``key`` in the .env at ``path``. Atomic, locked.
+
+    Returns True when a line was removed. The key's value is never logged. A missing
+    .env is an error (same rule as ``write_env_values``).
+    """
+    target = Path(path)
+    key_text = str(key)
+    if not _KEY_RE.match(key_text):
+        raise EnvWriteError(f"refusing to clear a malformed environment key: {key_text!r}")
+    with ENV_WRITE_LOCK:
+        if not target.is_file():
+            raise EnvWriteError(f"{target.name} does not exist; nothing to clear")
+        with open(target, encoding="utf-8", newline="") as fh:
+            content = fh.read()
+        pattern = re.compile(rf"^[ \t]*(?:export[ \t]+)?{re.escape(key_text)}[ \t]*=")
+        lines = content.splitlines(keepends=True)
+        kept = [line for line in lines if not pattern.match(line)]
+        if len(kept) == len(lines):
+            return False
+        _atomic_write(target, "".join(kept))
+        return True
 
 
 def write_env_values_or_create(path, updates: Mapping[str, str]) -> None:

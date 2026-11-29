@@ -121,11 +121,10 @@ class LLMClient:
              "tokens":   {"enabled": true},
              "timeout_seconds": 20}
 
-        PRIMARY ORDER (2026-10-29): Anthropic -> Ollama -> OpenRouter -> Disabled.
-        The paid subscription-backed key is tried first; when there is no key,
-        no credit or no active subscription the router skips it and the next
-        backend answers - i.e. Ollama is the automatic local fallback. A retired
-        Anthropic backend (billing/auth/429) stays retired for the UTC day.
+        PRIMARY ORDER (2026-11-29, owner): Ollama -> Anthropic -> OpenRouter -> Disabled.
+        Ollama (local, no quota) is tried first. Any missing key, unavailable backend
+        or error (timeout, 429, billing, bad shape, exception) skips to the next one.
+        A retired Anthropic backend (billing/auth/429) stays retired for the UTC day.
 
         Kept free of hard imports of ``secrets`` so tests can inject one.
         """
@@ -140,6 +139,14 @@ class LLMClient:
         get_secret = secrets or _default_secret
 
         chain: List[LLMBackend] = []
+        # Ollama first: local, no daily quota, no billing. An absent host or a disabled
+        # block simply leaves it out of the chain.
+        if ollama_cfg.get("enabled", True):
+            chain.append(OllamaBackend(
+                host=ollama_cfg.get("host") or get_secret("OLLAMA_HOST"),
+                model=ollama_cfg.get("model") or get_secret("OLLAMA_MODEL"),
+                digest=ollama_cfg.get("digest"),
+                timeout=float(ollama_cfg.get("timeout_seconds", 8))))
         # Another provider's key must never be handed to Anthropic: the secret
         # lookup is name-scoped, so a missing ANTHROPIC_API_KEY disables it.
         anthropic_key = an_cfg.get("api_key") or get_secret("ANTHROPIC_API_KEY")
@@ -151,12 +158,6 @@ class LLMClient:
         # No else-branch: an absent key means the backend is simply not in the
         # chain. ``LLMClient.complete`` already records "unavailable" for any
         # backend it cannot reach, and the dashboard reads chain membership.
-        if ollama_cfg.get("enabled", True):
-            chain.append(OllamaBackend(
-                host=ollama_cfg.get("host") or get_secret("OLLAMA_HOST"),
-                model=ollama_cfg.get("model") or get_secret("OLLAMA_MODEL"),
-                digest=ollama_cfg.get("digest"),
-                timeout=float(ollama_cfg.get("timeout_seconds", 8))))
         if or_cfg.get("enabled", True):
             chain.append(OpenRouterBackend(
                 api_key=get_secret("OPENROUTER_API_KEY"),
@@ -203,9 +204,16 @@ class LLMClient:
                 attempts.append({"backend": backend.name,
                                  "reason": "unavailable"})
                 continue
-            result = backend.complete(
-                messages, model=model, temperature=temperature,
-                max_tokens=max_tokens, timeout=timeout, json_schema=json_schema)
+            try:
+                result = backend.complete(
+                    messages, model=model, temperature=temperature,
+                    max_tokens=max_tokens, timeout=timeout, json_schema=json_schema)
+            except Exception as exc:  # noqa: BLE001 - any error means: try the next backend
+                logger.warning("LLM backend %s raised %s; trying the next backend",
+                               backend.name, type(exc).__name__)
+                attempts.append({"backend": backend.name,
+                                 "reason": "error:" + type(exc).__name__})
+                continue
             attempts.extend(result.attempts)
             if result.ok:
                 result.attempts = attempts
