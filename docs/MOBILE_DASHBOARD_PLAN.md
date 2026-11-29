@@ -1,6 +1,7 @@
 # Mobile Dashboard Plan
 
-Status: PARTIAL. M1, M2, M4 (reset hidden on phone), M5 tests and an M3 proxy example are in. M3 needs your domain. M6 docs are partial (no work-log entry: `Temp/` is git-ignored).
+Status: PARTIAL (updated 2026-11-29). M1, M2, M4 (reset hidden on phone), M5 tests and an M3 proxy example are in. M3 needs your domain. M6 docs are partial (no work-log entry: `Temp/` is git-ignored).
+Later changes not in the decisions below: the dashboard uses owner sign-in (2FA) instead of the server token (2026-11-12); the dashboard key rotates automatically (`src/quant/core/key_rotation.py`); the Settings popup is split into tabs (2026-11-29).
 Flow stage: Dashboard, alerts (`src/quant/reporting/`, `dashboard/`)
 
 ## Decisions (owner, 2026-11-12)

@@ -1,13 +1,14 @@
 # Quant System Flow v5 (Design)
 
-**Status (2026-11-14): all ten lanes implemented as code and tests. Stage-by-stage audit
-completed 2026-11-14; every lane now has a documented implementation and a blocker
-where one remains. The strategy bot runs in paper or analyze (OpenAlgo sandbox) mode
-only by default. Live mode exists behind gates (phase 1, 2026-11-15): it needs
-`mode: live` and `live_enabled: true`, the live startup gate, and a passing
-reconciliation. The committed config is paper. Phase 2 (sandbox soak) and phase 3
-(owner sign-off, kill-switch drill) are NOT done, so nothing is live.
-The live market-data source is approved in config/data_sources.yaml (2026-11-11).**
+**Status (2026-11-29): all ten lanes implemented as code and tests. The committed config
+(`config/bot.yaml`) is `mode: paper`, `live_enabled: false`, so nothing trades live.
+Live mode is selectable behind two switches: `mode: live` and `live_enabled: true`.
+There is NO LiveApproval file any more (removed 2026-11-25). Live orders are sent only
+while the OpenAlgo analyzer (sandbox) is OFF; with the analyzer ON every order is blocked.
+Full Auto (2026-11-27) starts the bot daily in sandbox mode only. The live market-data
+source is the broker feed through OpenAlgo, approved 2026-11-11 (`config/data_sources.yaml`).
+Live sign-off steps (soak count, kill-switch drill) are NOT enforced by code; the owner
+runs them by hand.**
 
 The audit found and fixed ~14 defects across the ten lanes. They shared one shape:
 **they were silent.** A drift alarm that a single NaN switched off forever, sector
@@ -127,13 +128,13 @@ Support inputs to backtest and risk:
 | Event blackout | Blocks entries around results (NSE board-meeting calendar, `event_blackout_dates`), RBI, Budget, Fed |
 | Overnight gap check | Carry rules by gap size and liquidity |
 | Exit manager | Stop, trailing, time and volatility exits |
-| Square-off and rollover | MIS cutoff, futures roll |
+| Square-off and rollover | MIS flatten at 15:10 IST; entries stop at 15:15 IST; futures roll |
 
 ### 2.8 Safety gate
 
 | Stage | What it does |
 |---|---|
-| **Pre-gate safety** (`risk/pre_gate.py`, 2026-11-11) | Runs BEFORE the risk gate on every entry: trading calendar (NSE holiday CSV, fail closed), event blackout, overnight gap vs previous close, trade-intent handoff contract (ids, qty, price, side, long-only), stress/VaR of the whole book. Can only refuse. Exits bypass it |
+| **Pre-gate safety** (`risk/pre_gate.py`, 2026-11-11) | Runs BEFORE the risk gate on every entry: trading calendar (`config/calendar/holidays.csv`, fails closed unless verified for today + 7 days), event blackout, overnight gap vs previous close, trade-intent handoff contract (ids, qty, price, side, long-only), stress/VaR of the whole book. Can only refuse. Exits bypass it |
 | **Compliance gate** (`risk/compliance.py`, 2026-11-11) | Live only: audit-log storage writable with free space, NTP clock skew within limit. Any failure refuses the live order |
 | Pre-trade checks | Fat finger, lot size, OPS limit, algo ID |
 | Price band + ASM/GSM | Circuit limits and surveillance flags |
@@ -148,7 +149,7 @@ Support inputs to backtest and risk:
 | Approved order queue | Gated intents only |
 | Algo router | POV, VWAP, IS, auction |
 | Order state machine | Idempotent, with retries |
-| Strategy bot framework (5-min cycle) | Reads the screen, runs strategies on closed bars, gates each parent at full size, then slices children each cycle through the POV executor. Modes: `paper` (simulated fills), `analyze` (OpenAlgo sandbox) and `live` (gated: `LiveSender` plus the live startup gate, run by `scripts/run/run_strategy_bot_live.py`; not yet run). Needs the live data source approved (`execution/strategy_bot.py`, `config/bot.yaml`). |
+| Strategy bot framework (5-min cycle) | Reads the screen, runs strategies on closed bars, gates each parent at full size, then slices children each cycle through the POV executor. Modes: `paper` (simulated fills), `analyze` (OpenAlgo sandbox) and `live` (`LiveSender`, run by `scripts/run/run_strategy_bot_live.py`; live orders need the OpenAlgo analyzer OFF). Entries stop at 15:15 IST; MIS positions are flattened at 15:10. CNC positions are held overnight. Needs the live data source approved (`execution/strategy_bot.py`, `config/bot.yaml`). |
 | OpenAlgo | Orders and quotes via the bridge |
 | Protection | Stop, target, breakeven and ATR trail checked per closed bar; exits go through the gate (`execution/exit_manager.py`) |
 
@@ -160,7 +161,7 @@ Support inputs to backtest and risk:
 | TCA to cost model | Slippage vs arrival price, fed back to cost model |
 | Live monitor | Drawdown and fill quality (`monitor/live_monitor.py`). MAE/MFE: an entry price of 0, an empty series and a side that is not +1/-1 are all refused rather than returning `inf` or a fake flat trade |
 | Strategy health | Sharpe, CUSUM drift (`monitor/strategy_health.py`). A NaN return is SKIPPED, not treated as a zero: `min(0.0, s+nan)` is `0.0`, so a single bad mark-to-market used to reset the CUSUM and switch drift detection off permanently. A flat series reports NaN Sharpe, not 9e+16 |
-| Kill switch | Blocks new entries and closes all open positions (`src/quant/risk/kill_close.py`, decision 0020). Trips by hand or automatically on a daily realized loss at `max_daily_loss` (`src/quant/risk/auto_kill.py`). Kill closes pass halt-all while the switch is on. The dashboard can trip and reset it (token, reason required, audited). The dashboard sends no orders; the paper runner does the closes on its next run |
+| Kill switch | Blocks new entries and closes all open positions (`src/quant/risk/kill_close.py`, decision 0020). Trips by hand or automatically on a daily realized loss at `max_daily_loss` (`src/quant/risk/auto_kill.py`). Kill closes pass halt-all while the switch is on. The dashboard can trip and reset it (owner sign-in, reason required, audited). The dashboard sends no orders; the paper runner does the closes on its next run |
 
 ### 2.11 Improvement loop
 
@@ -185,9 +186,9 @@ Support inputs to backtest and risk:
 | Replay simulator | Same code path as backtest |
 | Global cues | SGX/GIFT Nifty, USDINR, crude |
 | Feed health monitor | Latency, heartbeats, gaps |
-| Trading calendar | Holidays, expiries, lot sizes |
+| Trading calendar | Holidays (OpenAlgo market calendar, refreshed at owner login), expiries, lot sizes |
 | Beta limits | Nifty beta, index exposure |
-| Dashboard | Read and write. Page `/ui` (`src/quant/index.html`) reads `/api/overview` every 2 s and writes limits through `POST /api/limits`, and trips or resets the kill switch through `POST /api/kill/trip` and `POST /api/kill/reset` (token, decision 0020). `/` is the JSON index. P&L shown by default (decisions 0007, 0008; a toggle can hide it). EV, MAE/MFE and rule compliance removed. MAE/MFE feed the optimizer as parameters |
+| Dashboard | Read and write. Page `/ui` (`src/quant/index.html`) reads `/api/overview` every 2 s and writes limits through `POST /api/limits`, and trips or resets the kill switch through `POST /api/kill/trip` and `POST /api/kill/reset` (owner sign-in, decision 0020). `/` is the JSON index. P&L shown by default (decisions 0007, 0008; a toggle can hide it). EV, MAE/MFE and rule compliance removed. MAE/MFE feed the optimizer as parameters |
 | Alerts | Errors by level |
 | Audit log | Immutable, every decision |
 | Broker feeds | Orders, fills, quotes |
@@ -356,7 +357,7 @@ Drawn as the bottom "Strategy stage" row in `quant_system_flow_v5.svg`. Rules: `
 
 1. Corporate-action order: splits, bonuses, dividends, demergers
 2. Survivorship-free universe, including suspended stocks
-3. Trading calendar: NSE/BSE holidays, Muhurat session
+3. Trading calendar: NSE/BSE holidays (OpenAlgo calendar), Muhurat session
 4. Feed heartbeats and reconnect handling
 5. Retry rules for the order state machine (idempotent)
 6. Auto square-off retry if an order fails
@@ -384,7 +385,8 @@ Drawn as the bottom "Strategy stage" row in `quant_system_flow_v5.svg`. Rules: `
 ## 6. Open items
 
 - Confirm each reuse target in `src/quant/blue_engine/` before wrapping it. See `IMPLEMENTATION_PLAN.md (deleted 2026-11-20, in git history)`.
-- **Live data source not chosen.** `config/data_sources.yaml` has `live_allowed: false`. The owner must pick a licensed source and set it to true. Until then the bot runs no cycles. Live funds, positions and orders are read through the read-only OpenAlgo client.
+- **Live data source approved.** `live_feed` in `config/data_sources.yaml` is `live_allowed: true` (owner, 2026-11-11), read through OpenAlgo. If OpenAlgo is unreachable or the broker session is logged out, entries are blocked (exits are not).
+- **Holiday calendar.** Source is OpenAlgo's market calendar, fetched at owner login (`src/quant/data/holiday_refresh.py`). OpenAlgo had no 2027 rows at 2026-11-29, so entries stop from about 24 Dec 2026 until 2027 rows are seeded.
 - **Exits are in, with limits.** Each open position is checked on its last closed bar: stop (gap fills at open), target, breakeven at 1R, and a 2×ATR trail (`execution/exit_manager.py`). A bar that touches both stop and target counts as a stop. ATR is the entry-time value read by `exit_manager.py`. An exit with an unclear reply is halted, never resent, and raises a CRITICAL alert. Exit orders go through the same gate as entries.
 - **DV-ATR (corrected 2026-11-14).** Earlier text here said DV-ATR was not implemented. It IS: the OCL strategies (`strategies/ocl/ocl_sell_fail_top.py`, `ocl_sell_fail_bottom.py`) implement Dynamic Volatility Smoothing ATR — a self-scaling trail that widens in high volatility, ratchets up only, and sits ABOVE a frozen traditional stop that acts as the hard floor. `dvs_enabled`, `dvs_atr_sizing_factor` and `stop_fallback_atr_mult` are strategy parameters. `exit_manager.py` does NOT apply it; it is the strategy's own post-entry management, which is why the two must not be conflated.
 - **Exit exposure and P&L (2026-11-10).** An exit closes its parent order, so a parent cannot buy again after a stop-out. Exposure booked at entry is released by the same amount on exit. Entry is the volume-weighted average fill. Realized P&L feeds the daily and per-strategy loss counters. A daily loss at the limit trips the kill switch. Counters reset each trading day.
@@ -393,13 +395,13 @@ Drawn as the bottom "Strategy stage" row in `quant_system_flow_v5.svg`. Rules: `
 - **Halt-all and SELL exits.** Risk-reducing SELL exits pass HALT_ALL (owner decision 2026-11-08). Entries and BUY exits stay blocked.
 - ~~Realized P&L only; counters reset on restart.~~ **Fixed 2026-11-11.** `execution/pnl_store.py` persists the counters per day, and `StrategyBot._mark_positions_to_market` adds the unrealized P&L of open delivery positions to the daily and per-strategy counters every cycle. The daily loss limit therefore counts open-position losses. A restart on a losing day continues from the stored budget, not a fresh one.
 - **Analyze fills are confirmed.** In analyze mode a child counts as filled only when OpenAlgo's order status is `complete` with a positive average price. Any other reply halts the parent.
-- **Paper runner.** `scripts/run/run_strategy_bot.py` runs the bot in paper mode only. It refuses analyze and live mode. It stops when `stop.flag` appears in the state folder.
+- **Paper runner.** `scripts/run/run_strategy_bot.py` runs the bot in paper mode. It stops when `stop.flag` appears in the state folder. Analyze and live runs use `scripts/run/run_strategy_bot_live.py` (Full Auto starts the sandbox run daily).
 - **Sizing is clamped to caps.** Before the gate, qty is lowered to `max_order_quantity`, to `max_order_notional` and to the room left under `max_open_exposure`. A clamp to zero is refused. The gate still checks every limit.
 - ~~No screener writer yet.~~ **Fixed 2026-11-11.** `data/screener_engine.write_screen_file` writes `data/screened/latest.json` atomically, with `asm_gsm` and `circuit_pct` per symbol. Rows without a usable circuit limit, and rows flagged ASM/GSM, are dropped.
 - ~~OCL strategies are not in the bot yet.~~ **Fixed 2026-11-11.** `strategies/ocl/adapter.py` serves the bot's closed bars to the OCL classes through `BarsHistoryClient`, so `ocl`, `ocl_sell_fail_top` and `ocl_sell_fail_bottom` are selectable by name in `config/bot.yaml`.
 - **Equity for sizing is available cash** from OpenAlgo funds. Confirm this on the live account.
 - **Order-rate and audit records** for the bot use the hash-chained audit log. ~~The SVG (`quant_system_flow_v5.svg`) is not yet updated for the bot stage.~~ **Fixed 2026-11-14.** The SVG now shows the strategy bot framework and a Blue engine band.
-- Pre-existing failure: `tests/unit/test_upgrade_pin.py` (vendored OpenAlgo hash). Fails on a clean tree too.
+- ~~Pre-existing failure: `tests/unit/test_upgrade_pin.py`.~~ **Fixed 2026-11-26.** The pin matches the vendored tree (commit db64527).
 - Items 13, 15 and 17 are regulatory or audit requirements. Treat them as blocking before live trading.
 - ~~**Market engine not wired (2026-11-14).** `src/quant/blue_engine/market/market_engine.py` is Blue code that no quant lane loads. The SVG shows it as a known gap (`KNOWN_GAPS` in `src/quant/tests/test_layout.py`). Wiring it needs a wrapper, a `load(...)` call and a test; the loaded-module count in section 4.1 then rises by one.~~ **Fixed 2026-11-14.** `data/market_engine.py` wraps the Blue market engine (advice only, no orders). It is shown on the SVG and the loaded-module count in section 4.1 includes it.
 - **Broker login stays out of the quant layer (2026-11-14).** The quant side only reads login status (`execution/broker_auth_status.py`). A scheduled login runs in Blue and is not wired here. Turning automated login on is an owner decision.

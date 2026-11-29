@@ -1,6 +1,7 @@
 # Implementation plan: holiday calendar, weekly auto-update (2026-11-29)
 
-Branch: feature/holiday-calendar-auto-2026-11-29 (from master 56b4b8a). Not merged to master.
+Branch: feature/holiday-calendar-auto-2026-11-29 (from master 56b4b8a).
+Status (2026-11-29): MERGED to master (b2588e5 and earlier calendar commits). One change from this plan: the source is OpenAlgo's market calendar, not NSE (decision later the same day). OpenAlgo has no 2027 rows yet.
 Owner decisions (2026-11-29):
 1. Coverage window is 7 days, not 30. A week of holiday dates is enough.
 2. Run a holiday check at runtime, not only at startup.

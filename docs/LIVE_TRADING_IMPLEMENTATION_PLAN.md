@@ -1,5 +1,8 @@
 # Live trading implementation plan
 
+> **SUPERSEDED (2026-11-29).** Do not use this plan. It predates the live-path audit fixes, the removal of SEBI items (11-15), the removal of LiveApproval (11-25), the removal of the egress-IP setting (11-23) and the 15:15 entry cut-off (11-29). The current live design is in `docs/quant_system_flow_v5.md` section 6 and `docs/STRATEGY_RULES_2026-11-19.md`. Kept only as history.
+
+
 Status: PLANNING ONLY (created 2026-11-06). No code is changed by this document.
 NOT YET IN THE GITHUB REPO: the GitHub connector returned 403 on both branch
 creation and file write. Owner must add it (see end of file).
