@@ -1,0 +1,54 @@
+# Implementation plan: holiday calendar, weekly auto-update (2026-11-29)
+
+Branch: feature/holiday-calendar-auto-2026-11-29 (from master 56b4b8a). Not merged to master.
+Owner decisions (2026-11-29):
+1. Coverage window is 7 days, not 30. A week of holiday dates is enough.
+2. Run a holiday check at runtime, not only at startup.
+3. The NSE fetch runs AUTOMATICALLY every week. No dashboard button.
+4. If the list is not updated, show a popup asking the owner to update.
+
+## What is wrong today (found 2026-11-29)
+- src/quant/core/calendar.py marks the calendar "verified" when the CSV has any rows.
+  It does not check the dates. config/calendar/holidays.csv holds 2026 only, so from
+  2027-01-01 every weekday counts as a trading day, including NSE holidays.
+- No weekly refresh exists. scripts/research/fetch_nse_holidays.py must be run by hand.
+- The fetch script's response format is UNVERIFIED (NSE is blocked from the sandbox).
+
+## Phase 1: calendar safety (core)
+- verified = True only when the CSV covers every day from today to today + 7 days.
+- A calendar that does not cover that window is "stale", not verified.
+- Keep the old rule for empty files (unverified).
+
+## Phase 2: startup and runtime checks
+- Startup (run_live.startup_checks): stale calendar = refuse live start + CRITICAL alert.
+- Runtime (each bot cycle): if today is not a trading day, block NEW entries, keep exits
+  running, and send one notification per day. Stale calendar at runtime = same block + alert.
+
+## Phase 3: automatic weekly refresh (no button, no scheduled task)
+- The running bot or dashboard server checks the last successful fetch date once per hour.
+- If the last successful fetch is older than 7 days, it runs fetch_nse_holidays.py itself.
+- On success: write the CSV only after validation (dates parse, count > 0, year covered).
+  Record date and row count in data/calendar/fetch_state.json.
+- On failure: keep the old CSV, raise a CRITICAL alert, and set a popup flag so the dashboard
+  asks the owner to update. The popup offers "Retry now" and "Remind me later".
+- The bot does not place orders because of a fetch. A fetch only updates the calendar.
+
+## Limits (say these plainly)
+- The auto-refresh runs only while the bot or dashboard process is running. Nothing
+  runs when the PC is off. The popup covers that gap on the next start.
+- The fetch depends on NSE's public API. If NSE changes it, the fetch fails and the popup
+  shows. It must be checked once on the trading PC before relying on it.
+- The official 2027 list is not published yet (NSE 2026 circulars came out in December 2025).
+  Until it is loaded, the calendar goes stale on 2027-01-01 and live is refused.
+
+## Tests (to write)
+- Calendar covers the 7-day window: verified; a gap inside the window: stale.
+- Empty file: unverified. Year rollover (2026-12-31 to 2027-01-01): stale without 2027 rows.
+- Startup refuses live on a stale calendar; runtime blocks entries on a holiday, keeps exits.
+- Weekly fetch: runs when the state is older than 7 days; skips when fresh; keeps the old CSV
+  on failure; raises the popup flag.
+- Fetch validation rejects an empty or wrong-year response.
+
+## Status
+- Plan written. Code, tests and PR: next step. The sandbox cannot run the full test suite
+  against the live OpenAlgo or NSE, so the owner runs pytest on the trading PC before merge.
