@@ -126,4 +126,6 @@ def test_scheduled_jobs_have_no_time_limit_and_ignore_duplicates():
 def test_dashboard_has_openalgo_button_pointing_local():
     html = (ROOT / "dashboard" / "main_dashboard.html").read_text(encoding="utf-8")
     assert 'id="oabtn"' in html
-    assert 'window.open("http://127.0.0.1:5000/"' in html
+    assert 'window.open("http://127.0.0.1:5000/dashboard"' in html
+    # main header, next to the brand, not beside SANDBOX
+    assert html.index('id="oabtn"') < html.index('id="sbbtn"')
