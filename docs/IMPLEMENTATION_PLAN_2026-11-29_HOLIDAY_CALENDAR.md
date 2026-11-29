@@ -56,7 +56,11 @@ Owner decisions (2026-11-29):
 
 ## Status
 - Phase 1 DONE (2026-11-29): calendar.py covers today..today+7 (IST); a year is covered when the file has rows for it; stale = not verified. Live refusal text updated. tests/unit/test_calendar_window.py (6 tests). Full suite 2890 passed.
-- Phase 2 and 3 still open: runtime block per cycle, startup alert wiring, login-triggered NSE fetch, popup.
+- Phase 2 DONE: runtime holiday block in StrategyBot (_holiday_block): non-trading day or stale calendar blocks NEW entries each cycle, exits run, one WARNING per day. Live passes the calendar (run_strategy_bot_live.py). Paper runner has no calendar (unchanged).
+- Phase 3 DONE (fetch part): owner dashboard login runs src/quant/data/holiday_refresh.py when the last success is 7+ days old. Validates the response, keeps the old CSV on failure, records popup_required in data/calendar/fetch_state.json, writes a CRITICAL system alert to the audit trail.
+- OPEN: the dashboard POPUP UI is not built (the flag and the alert exist; the screen does not show a popup yet).
+- OPEN (owner decision): block timing. The 7-day window stops entries from 25 Dec 2026. The owner asked for the year-end warning instead; a year-end WARNING alert before 25 Dec is possible if you confirm.
+- Tests: tests/unit/test_holiday_refresh.py (13 tests). Full suite 2902 passed.
 - Known: tests/unit/test_calendar_holidays.py::test_calendar_is_verified_now uses the real date and will fail from 2026-12-24 until 2027 rows are loaded. That is the intended stop.
 - Updated 2026-11-29: refresh trigger changed from an hourly timer to dashboard login.
 - Plan written. Code, tests and PR: next step. The sandbox cannot run the full test suite

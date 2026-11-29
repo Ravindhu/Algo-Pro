@@ -472,6 +472,7 @@ class StrategyBot:
         stops=None,
         position_store=None,
         entry_guard: Optional[Callable[[], Tuple[bool, List[str]]]] = None,
+        calendar: Optional[Any] = None,   # TradingCalendar; live passes one (plan 2026-11-29 runtime check)
         vwap_provider: Optional[Callable[[str], Optional[float]]] = None,
         vwap_tick: Optional[Callable[[datetime], None]] = None,
         buyer_share_provider: Optional[Callable[[str], Optional[float]]] = None,
@@ -567,6 +568,7 @@ class StrategyBot:
         self._mtf_read_ok = False                  # the last broker holdings read succeeded today
         self._pos_store = position_store           # restart-safe position book (None = in-memory only)
         self._entry_guard = entry_guard            # re-checked every cycle in live
+        self._calendar = calendar                  # None = no holiday check (paper keeps its old behaviour)
         self._faults: set = set()                  # ("stop"|"partial", key): entries and slicing blocked while any exists
         self._restored_day = None                  # day of a restored book (keeps marks and done set on first cycle)
         # Pre-gate: capital-protection checks BEFORE the risk gate (calendar, blackout, gap,
@@ -1570,9 +1572,28 @@ class StrategyBot:
         self._last_bar[sym] = bar
         return bar
 
+    def _holiday_block(self, now: datetime) -> Optional[str]:
+        """Runtime holiday check (plan 2026-11-29). Returns the reason to block entries, or None.
+
+        ``now`` is naive IST. A calendar that does not cover today plus 7 days is stale.
+        """
+        if self._calendar is None:
+            return None
+        day = now.date()
+        if not self._calendar.covers_window(day):
+            return f"holiday calendar does not cover {day.isoformat()} plus 7 days: no new entries until it is refreshed"
+        if not self._calendar.is_trading_day(day):
+            return f"{day.isoformat()} is not an NSE trading day: no new entries"
+        return None
+
     def _update_session_policy(self, now: datetime, report: Dict[str, Any]) -> None:
         """Set the entry block and the MIS flatten for this cycle, and log when either turns on."""
         policy = session_policy(now.time(), self.cfg.product, self._square_off_at, self._flatten_at)
+        holiday = self._holiday_block(now)
+        if holiday is not None:
+            # Holiday or stale calendar: no new entries. Exits and stops keep running.
+            policy = dict(policy, block_entries=True)
+            self._alert_once(f"holiday-{now.date().isoformat()}", "WARNING", holiday)
         if policy != self._policy:
             self._log("session_policy", **policy, cutoff=self._square_off_at.isoformat(), product=self.cfg.product)
             if policy["flatten"] and self._positions:

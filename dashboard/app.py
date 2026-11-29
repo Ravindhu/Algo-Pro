@@ -565,6 +565,14 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
             threading.Thread(target=owner_signin_job,
                              args=(name[:32], paths["audit"], ROOT / "data" / "screened" / "last_screen.json"),
                              daemon=True).start()
+            # Owner login refreshes the NSE holiday list when it is 7+ days old (plan 2026-11-29).
+            from quant.data.holiday_refresh import run_if_due
+            threading.Thread(target=run_if_due, daemon=True, kwargs={
+                "fetch_script": ROOT / "scripts" / "research" / "fetch_nse_holidays.py",
+                "csv_path": ROOT / "config" / "calendar" / "holidays.csv",
+                "state_path": ROOT / "data" / "calendar" / "fetch_state.json",
+                "audit_append": lambda kind, data: AuditLog(paths["audit"]).append(kind, data),
+            }).start()
         response = JSONResponse({"signed_in": name,
                                  "role": accounts.account_role(name, paths["users"]),
                                  "avatar": (accounts.avatar_file(name) is not None)})
