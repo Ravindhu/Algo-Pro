@@ -1,6 +1,7 @@
 # Implementation plan: live blockers (2026-11-27)
 
-Branch: fix/live-blockers-2026-11-27 (from master a9cb41b). Not merged to master.
+Branch: fix/live-blockers-2026-11-27 (from master a9cb41b).
+Status (2026-11-29): the branch is gone. Blocker 1 (holiday check fails closed) and blocker 2 (entry cut-off 15:15) are on master (b2588e5). The other blockers in this list are NOT marked done here; check each against the code before live.
 Source: owner audit screenshots, "Bugs that block live trading" (items 8-20),
 "Gates" (1-7), "Bugs read directly" (1-19), failing tests (1-4), ops notes.
 

@@ -1,7 +1,7 @@
 # Implementation plan: automatic dashboard key rotation (2026-11-25)
 
 Flow stage: Dashboard, account sign-in
-Status: IN PROGRESS on branch feature/auto-key-rotation-2026-11-25. NOT on master.
+Status: ON MASTER (`src/quant/core/key_rotation.py`, `dashboard_accounts.py`). The feature branch is deleted. DASHBOARD_API_TOKEN is still open: no route reads it.
 Live stays off. Nothing here places or changes orders.
 
 ## 1. Why

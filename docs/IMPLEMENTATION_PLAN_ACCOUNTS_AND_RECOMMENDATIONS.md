@@ -1,5 +1,8 @@
 # Implementation plan: owner accounts and saved recommendations
 
+> **SUPERSEDED (2026-11-29).** Not built as written. The owner settings tabs and dashboard accounts were built later (`docs/IMPLEMENTATION_PLAN_2026-11-28_SETTINGS_TABS.md`, merged 2026-11-29). Kept as history.
+
+
 Date: 2026-11-12
 Status: PLANNED. No code changed.
 Flow stage: Dashboard, Risk gate (limits only). No order path touched.

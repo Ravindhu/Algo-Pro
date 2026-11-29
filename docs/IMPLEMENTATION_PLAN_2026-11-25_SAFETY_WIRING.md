@@ -1,7 +1,7 @@
 # Implementation plan: wire or retire the unwired safety modules (2026-11-25)
 
 Flow stage: Risk gate, exits, monitoring (live readiness)
-Status: IMPLEMENTED on branch wire/safety-modules (tests pass). NOT on master. Live still off.
+Status: MERGED to master (62e9660, 2026-11-25). Owner decisions below are in force. Live still off.
 
 ## 1. Why
 A static import scan of master `e94cd12` found 91 of 379 quant modules that no
