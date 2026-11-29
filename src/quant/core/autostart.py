@@ -1,0 +1,62 @@
+"""Autostart helpers (plan: docs/IMPLEMENTATION_PLAN_2026-11-29_AUTOSTART.md).
+Status: PHASE 1 IMPLEMENTED (2026-11-29; tests in tests/unit/test_autostart.py)
+
+Pure helpers used by scripts/ops/start_all.py and scripts/ops/full_auto_switch.py.
+Nothing here places an order, logs in to the broker, or stores a secret.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Union
+
+from quant.core import full_auto
+
+DASHBOARD_PORT = 8050  # dashboard/app.py serves http://127.0.0.1:8050
+
+
+def dashboard_command(python: Union[str, Path], app: Union[str, Path]) -> List[str]:
+    """The command that starts the dashboard. Run with the project venv Python, cwd = repo root."""
+    return [str(python), str(app)]
+
+
+def owner_status(users_path: Union[str, Path]) -> Dict[str, Any]:
+    """Is there an owner account, and does every owner have 2FA? Never returns a secret.
+
+    An unreadable or missing file reads as "no owner" (fail closed).
+    """
+    empty = {"has_owner": False, "owners": [], "totp_enrolled": False}
+    try:
+        data = json.loads(Path(users_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return empty
+    users = data.get("users") if isinstance(data, dict) else None
+    if not isinstance(users, dict):
+        return empty
+    owners = sorted(n for n, r in users.items() if isinstance(r, dict) and r.get("role") == "owner")
+    if not owners:
+        return empty
+    totp = all(bool(users[n].get("totp_secret")) for n in owners)
+    return {"has_owner": True, "owners": owners, "totp_enrolled": totp}
+
+
+def full_auto_status(state_path: Union[str, Path]) -> Dict[str, Any]:
+    """Read-only: whether Full Auto is ON and its last start date."""
+    state = full_auto.read_state(state_path)
+    return {"enabled": bool(state.get("enabled")), "last_start_date": state.get("last_start_date", "")}
+
+
+def set_full_auto(on: bool, *, actor: str, audit_path: Union[str, Path], state_path: Union[str, Path],
+                  pid_path: Union[str, Path]) -> Dict[str, Any]:
+    """Turn Full Auto ON or OFF, audited with ``actor``. OFF also stops the engine (as the dashboard does).
+
+    Sign-ins and the kill switch are left as they are. Returns the new state and the engine result.
+    """
+    state = full_auto.set_enabled(actor=actor, audit_path=audit_path, state_path=state_path, on=bool(on))
+    result: Dict[str, Any] = {"enabled": bool(state.get("enabled")), "engine_stopped": None}
+    if not on:
+        from quant.core import engine_control
+
+        ok, message, pid = engine_control.stop_engine(pid_path=Path(pid_path))
+        result.update({"engine_stopped": bool(ok), "message": message, "pid": pid})
+    return result

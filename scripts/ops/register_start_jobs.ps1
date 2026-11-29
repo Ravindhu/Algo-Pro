@@ -37,9 +37,20 @@ New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null
 $args_ = '/c ""{0}" --scheduled >> "{1}" 2>&1"' -f $bat, $log
 $action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument $args_ -WorkingDirectory $root
 
+# No time limit (plan 2026-11-29 B): a 30-minute limit can end the detached services.
+# IgnoreNew: a second trigger while the first run is still going does nothing.
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun `
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-    -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+    -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+
+# Read-only check: the at-logon job runs only after Windows signs the user in.
+# Auto sign-in is a Windows setting (netplwiz / Sysinternals Autologon). This script never stores a password.
+$winlogon = Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" -ErrorAction SilentlyContinue
+if ($winlogon -and "$($winlogon.AutoAdminLogon)" -eq "1") {
+    Write-Host "auto sign-in: ON (the at-logon job runs after a reboot with no one typing a password)"
+} else {
+    Write-Warning "auto sign-in: OFF. After a reboot, the at-logon job waits until you sign in. Turn it on with netplwiz if you want an unattended start."
+}
 
 $user  = "$env:USERDOMAIN\$env:USERNAME"
 $logon = New-ScheduledTaskTrigger -AtLogOn -User $user

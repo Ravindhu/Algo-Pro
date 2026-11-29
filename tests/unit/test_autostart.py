@@ -1,0 +1,123 @@
+"""Autostart (plan: docs/IMPLEMENTATION_PLAN_2026-11-29_AUTOSTART.md). Hermetic: temp files, no real processes."""
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+from quant.core import autostart
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load(name: str, rel: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+start_all = _load("start_all_under_test", "scripts/ops/start_all.py")
+full_cli = _load("full_auto_switch_under_test", "scripts/ops/full_auto_switch.py")
+
+
+def _users(tmp_path: Path, users: dict) -> Path:
+    path = tmp_path / "dashboard_users.json"
+    path.write_text(json.dumps({"users": users}), encoding="utf-8")
+    return path
+
+
+# ---- D: owner check -------------------------------------------------------------
+
+def test_owner_status_missing_file_fails_closed(tmp_path):
+    st = autostart.owner_status(tmp_path / "nope.json")
+    assert st == {"has_owner": False, "owners": [], "totp_enrolled": False}
+
+
+def test_owner_status_viewer_only_is_not_an_owner(tmp_path):
+    path = _users(tmp_path, {"guest": {"role": "viewer", "hash": "x"}})
+    assert autostart.owner_status(path)["has_owner"] is False
+
+
+def test_owner_without_totp_is_flagged(tmp_path):
+    path = _users(tmp_path, {"ravi": {"role": "owner", "hash": "x"}})
+    st = autostart.owner_status(path)
+    assert st["has_owner"] and st["owners"] == ["ravi"] and st["totp_enrolled"] is False
+
+
+def test_owner_with_totp_never_returns_the_secret(tmp_path):
+    secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+    path = _users(tmp_path, {"ravi": {"role": "owner", "hash": "x", "totp_secret": secret}})
+    st = autostart.owner_status(path)
+    assert st["totp_enrolled"] is True
+    assert secret not in json.dumps(st)
+
+
+# ---- C: Full Auto owner CLI -----------------------------------------------------
+
+def test_full_auto_status_is_off_by_default(tmp_path):
+    assert autostart.full_auto_status(tmp_path / "state.json")["enabled"] is False
+
+
+def test_full_auto_on_then_off_is_audited(tmp_path):
+    state, audit, pid = tmp_path / "state.json", tmp_path / "audit.jsonl", tmp_path / "engine.pid"
+    args = ["--state-file", str(state), "--audit-file", str(audit), "--pid-file", str(pid)]
+    assert full_cli.main(args + ["--on"]) == 0
+    assert autostart.full_auto_status(state)["enabled"] is True
+    assert full_cli.main(args + ["--off"]) == 0
+    assert autostart.full_auto_status(state)["enabled"] is False
+    rows = [json.loads(line) for line in audit.read_text(encoding="utf-8").splitlines()]
+    switches = [r for r in rows if r["kind"] == "full_auto_switch"]
+    assert [r["payload"]["on"] for r in switches] == [True, False]
+    assert all(r["payload"]["actor"].startswith("local-shell:") for r in switches)
+
+
+def test_full_auto_off_reports_engine_result(tmp_path):
+    result = autostart.set_full_auto(False, actor="test", audit_path=tmp_path / "a.jsonl",
+                                     state_path=tmp_path / "s.json", pid_path=tmp_path / "engine.pid")
+    assert result["enabled"] is False
+    assert result["engine_stopped"] is not None
+
+
+# ---- A: autostart port handling -------------------------------------------------
+
+def test_autostart_never_kills_or_prompts(monkeypatch):
+    monkeypatch.setattr(start_all, "port_in_use", lambda p: True)
+    monkeypatch.setattr(start_all, "port_owners", lambda p: [4242])
+    killed = []
+    monkeypatch.setattr(start_all, "kill_tree", lambda pid: killed.append(pid) or True)
+
+    def no_prompt(*_a, **_k):
+        raise AssertionError("autostart must not prompt")
+
+    monkeypatch.setattr("builtins.input", no_prompt)
+    assert start_all.free_ports(force=False, autostart_mode=True) is True
+    assert killed == []
+
+
+def test_dashboard_is_in_the_port_list_and_command_is_built():
+    assert start_all.DASHBOARD_PORT == 8050
+    assert autostart.DASHBOARD_PORT == 8050
+    cmd = autostart.dashboard_command("C:/venv/python.exe", "dashboard/app.py")
+    assert cmd == ["C:/venv/python.exe", "dashboard/app.py"]
+
+
+def test_autostart_flag_is_parsed(monkeypatch):
+    monkeypatch.setattr("sys.argv", ["start_all.py", "--autostart"])
+    assert start_all.parse_args().autostart is True
+
+
+# ---- B and install wiring (text checks) ----------------------------------------
+
+def test_scheduled_install_run_passes_autostart():
+    text = (ROOT / "install.bat").read_text(encoding="utf-8")
+    assert "start_all.py --autostart" in text
+
+
+def test_scheduled_jobs_have_no_time_limit_and_ignore_duplicates():
+    text = (ROOT / "scripts/ops/register_start_jobs.ps1").read_text(encoding="utf-8")
+    assert "[TimeSpan]::Zero" in text
+    assert "MultipleInstances IgnoreNew" in text
+    assert "New-TimeSpan -Minutes 30" not in text

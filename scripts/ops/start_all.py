@@ -77,6 +77,12 @@ PID_FILE = LOG_DIR / "start_all.pids.json"
 
 OPENALGO_PORT = int(os.getenv("OPENALGO_PORT", "5000"))
 WS_PORT = int(os.getenv("WEBSOCKET_PORT", "8765"))
+DASHBOARD_PORT = 8050                                # dashboard/app.py (plan 2026-11-29 A)
+DASHBOARD_APP = ROOT / "dashboard" / "app.py"
+USERS_FILE = ROOT / "data" / "dashboard_users.json"
+
+sys.path.insert(0, str(ROOT / "src"))
+from quant.core import autostart  # noqa: E402
 
 VENV_PY_CANDIDATES = [
     ROOT / ".venv" / "Scripts" / "python.exe",
@@ -184,12 +190,21 @@ def kill_tree(pid: int) -> bool:
             return False
 
 
-def free_ports(force: bool) -> bool:
-    """Free every port we need. Returns False if one could not be freed."""
-    busy = {p: port_owners(p) for p in (OPENALGO_PORT, WS_PORT)}
+def free_ports(force: bool, autostart_mode: bool = False) -> bool:
+    """Free every port we need. Returns False if one could not be freed.
+
+    autostart_mode (scheduled runs, plan 2026-11-29 A): never kill and never prompt, because
+    there is no console. A port already answering is kept, and its service is skipped later.
+    """
+    ports = (OPENALGO_PORT, WS_PORT, DASHBOARD_PORT)
+    busy = {p: port_owners(p) for p in ports}
     busy = {p: pids for p, pids in busy.items() if port_in_use(p) or pids}
     if not busy:
         ok("ports 5000 / 8050 / 8765 are free")
+        return True
+    if autostart_mode:
+        for port in busy:
+            say(f"  [info] port {port} already in use - kept (service skipped if it answers)")
         return True
 
     for port, pids in busy.items():
@@ -207,7 +222,7 @@ def free_ports(force: bool) -> bool:
             kill_tree(pid)
 
     time.sleep(1.5)
-    still = [p for p in (OPENALGO_PORT, WS_PORT) if port_in_use(p)]
+    still = [p for p in ports if port_in_use(p)]
     if still:
         fail(f"still in use after kill: {still}")
         return False
@@ -468,6 +483,33 @@ def start_engine() -> bool:
     return proc is not None
 
 
+def start_dashboard(autostart_mode: bool = False) -> bool:
+    """Start the dashboard (dashboard/app.py, port 8050). Plan 2026-11-29 item A.
+
+    Verified over HTTP like the other services. A dashboard that already answers is kept.
+    """
+    py = venv_python()
+    if py is None:
+        fail("no project venv found")
+        return False
+    if port_in_use(DASHBOARD_PORT):
+        ok(f"dashboard already answering on {DASHBOARD_PORT} - kept")
+        return True
+    spawn("dashboard", autostart.dashboard_command(py, DASHBOARD_APP), cwd=ROOT)
+    return wait_http("dashboard", f"http://127.0.0.1:{DASHBOARD_PORT}/", timeout=180)
+
+
+def owner_check() -> None:
+    """Warn (never block) when the owner account or its 2FA is missing. Plan 2026-11-29 item D."""
+    st = autostart.owner_status(USERS_FILE)
+    if not st["has_owner"]:
+        warn("no owner account - run: python scripts\\ops\\create_dashboard_user.py --name <you> --role owner")
+    elif not st["totp_enrolled"]:
+        warn("owner has no 2FA yet - sign in to the dashboard and enrol the authenticator")
+    else:
+        ok(f"owner account ready ({', '.join(st['owners'])}), 2FA on")
+
+
 # --------------------------------------------------------------------------- #
 # PID bookkeeping (so --stop can find what we started)
 # --------------------------------------------------------------------------- #
@@ -490,7 +532,7 @@ def stop_all() -> int:
         if kill_tree(pid):
             ok(f"stopped {name} (pid {pid})")
             stopped += 1
-    for port in (OPENALGO_PORT, WS_PORT):
+    for port in (OPENALGO_PORT, WS_PORT, DASHBOARD_PORT):
         for pid in port_owners(port):
             if kill_tree(pid):
                 ok(f"stopped pid {pid} holding {port}")
@@ -520,6 +562,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--force", action="store_true",
                    help="Kill port holders without asking")
     p.add_argument("--stop", action="store_true", help="Stop the whole stack")
+    p.add_argument("--autostart", action="store_true",
+                   help="Scheduled run: never kill or prompt; keep services already answering")
     p.add_argument("--engine", action="store_true",
                    help="Also start the trading engine under the supervisor "
                         "(never auto-resumed after a safety stop)")
@@ -543,7 +587,7 @@ def main() -> int:
         return 1
 
     step("1", "Free the ports")
-    if not free_ports(args.force) and not args.check:
+    if not free_ports(args.force, args.autostart) and not args.check:
         return 1
 
     step("2", "Configuration")
@@ -569,7 +613,9 @@ def start_stack(args: argparse.Namespace) -> int:
     pids: Dict[str, int] = {}
 
     step("4", "OpenAlgo")
-    if start_openalgo(args):
+    if args.autostart and port_in_use(OPENALGO_PORT):
+        ok("OpenAlgo already answering on 5000 - kept")
+    elif start_openalgo(args):
         save_pids(pids)
     else:
         failures.append("openalgo")
@@ -578,7 +624,14 @@ def start_stack(args: argparse.Namespace) -> int:
     if not start_websocket():
         failures.append("websocket")
 
-    step("6", "Trading engine" + ("" if args.engine else " (skipped - pass --engine)"))
+    step("6", "Dashboard (port 8050)")
+    if not start_dashboard(args.autostart):
+        failures.append("dashboard")
+
+    step("7", "Owner account")
+    owner_check()
+
+    step("8", "Trading engine" + ("" if args.engine else " (skipped - pass --engine)"))
     if not args.engine:
         say("  the platform is up but NO engine is trading (safe default)")
     elif not start_engine():
@@ -586,7 +639,7 @@ def start_stack(args: argparse.Namespace) -> int:
 
     _record_port_owners(pids)
 
-    step("7", "Verify (this takes a moment)")
+    step("9", "Verify (this takes a moment)")
     if "openalgo" not in failures:
         # OpenAlgo takes ~200s cold on this box: it bridges _restored/, runs
         # the upgrade check, loads the master contract and starts the strategy
@@ -603,9 +656,12 @@ def start_stack(args: argparse.Namespace) -> int:
             failures.append("websocket")
     _record_port_owners(pids)
 
+    if "dashboard" not in failures and not port_in_use(DASHBOARD_PORT):
+        failures.append("dashboard")
     step("RESULT", "stack status")
     say(f"  OpenAlgo  : http://127.0.0.1:{OPENALGO_PORT}")
     say(f"  WebSocket : ws://127.0.0.1:{WS_PORT}")
+    say(f"  Dashboard : http://127.0.0.1:{DASHBOARD_PORT}")
     say(f"  logs      : {LOG_DIR}")
     say("  stop with : python scripts\\ops\\start_all.py --stop")
     say("  services run detached - you can close this window")
@@ -623,7 +679,8 @@ def _record_port_owners(pids: Dict[str, int]) -> None:
     ``--stop``. The listener on each port is the real service process.
     """
     for name, port in (("openalgo", OPENALGO_PORT),
-                       ("websocket", WS_PORT)):
+                       ("websocket", WS_PORT),
+                       ("dashboard", DASHBOARD_PORT)):
         owners = port_owners(port)
         if owners:
             pids[name] = owners[0]

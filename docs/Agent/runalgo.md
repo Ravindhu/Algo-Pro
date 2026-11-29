@@ -101,6 +101,16 @@ Log of each scheduled run: `Temp\run\scheduled_start.log`.
 
 Agents: do not register or remove these jobs unless the owner asks.
 
+Scheduled runs use `start_all.py --autostart` (plan 2026-11-29 A): they never kill a port and never prompt. A service already answering is kept. The dashboard (port 8050) is started with the stack. Owner check (plan D): a warning, never a block, when there is no owner account or no 2FA.
+
+Full Auto (daily sandbox start, plan C): owner PC only.
+```
+.venv\Scripts\python.exe scripts\ops\full_auto_switch.py --status
+.venv\Scripts\python.exe scripts\ops\full_auto_switch.py --on
+.venv\Scripts\python.exe scripts\ops\full_auto_switch.py --off
+```
+Agents: do not run `--on` on a PC the owner does not use.
+
 ## 7. Backup and first setup
 
 Run once on a new PC, after `git clone` and `install.bat`:

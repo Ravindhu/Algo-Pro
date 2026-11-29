@@ -110,8 +110,14 @@ if not exist "_restored\.env" echo   [todo] Put your ORIGINAL .env in _restored\
 
 echo.
 echo [6/6] Starting the stack (OpenAlgo, WebSocket, Dash)
+if "%SCHED%"=="1" goto start_sched
 "%VPY%" scripts\ops\start_all.py
 if errorlevel 1 goto fail
+goto start_done
+:start_sched
+"%VPY%" scripts\ops\start_all.py --autostart
+if errorlevel 1 goto fail
+:start_done
 echo.
 echo   Done.
 echo     OpenAlgo  http://127.0.0.1:5000
