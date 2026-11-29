@@ -7,6 +7,7 @@ Rules under test:
 4. The report is always marked sandbox. Written as JSON and Markdown.
 """
 import json
+from pathlib import Path
 
 from quant.audit.log import AuditLog
 from quant.reporting import daily_report as dr
@@ -70,7 +71,8 @@ def test_missing_inputs_give_empty_but_valid_report(tmp_path):
 def test_write_creates_json_and_markdown(tmp_path):
     report = dr.build("2026-11-30", [], None)
     paths = dr.write(report, tmp_path / "reports")
-    assert [p.rsplit("/", 1)[-1] for p in paths] == ["2026-11-30.json", "2026-11-30.md"]
+    # Compare names, not separators: Windows returns backslash paths.
+    assert [Path(p).name for p in paths] == ["2026-11-30.json", "2026-11-30.md"]
     md = (tmp_path / "reports" / "2026-11-30.md").read_text(encoding="utf-8")
     assert "mode: sandbox" in md and "## Full Auto steps" in md
 

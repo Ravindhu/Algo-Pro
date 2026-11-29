@@ -25,12 +25,44 @@ class _FakePopen:
         _FakePopen.spawned.append(cmd)
         self.pid = 5151
 
+    # subprocess.run(...) uses Popen as a context manager (Python 3.13+).
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def communicate(self, *a, **k):
+        return "", ""
+
+    def wait(self, timeout=None):
+        return 0
+
+
+class _FakeTasklist:
+    """Stand-in for subprocess.run when _pid_alive queries the OS on Windows."""
+
+    def __init__(self, alive_pids, **kw):
+        self.stdout = "\n".join(f'"name","{pid}",' for pid in alive_pids)
+        self.returncode = 0
+
 
 @pytest.fixture
 def fake_spawn(monkeypatch):
     _FakePopen.spawned = []
     monkeypatch.setattr(eng.subprocess, "Popen", _FakePopen)
     monkeypatch.setattr(eng, "running_pid", lambda *a, **k: None)
+    # Windows only: _pid_alive shells out to tasklist. Answer it without spawning a process.
+    if os.name == "nt":
+        real_run = eng.subprocess.run
+
+        def _fake_run(cmd, *a, **k):
+            if cmd and str(cmd[0]) == "tasklist":
+                target = int(str(cmd[2]).split()[-1])
+                return _FakeTasklist([target] if target == os.getpid() else [])
+            return real_run(cmd, *a, **k)
+
+        monkeypatch.setattr(eng.subprocess, "run", _fake_run)
     return _FakePopen
 
 
