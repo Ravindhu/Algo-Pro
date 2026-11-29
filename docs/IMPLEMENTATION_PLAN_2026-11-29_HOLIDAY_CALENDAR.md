@@ -6,6 +6,7 @@ Owner decisions (2026-11-29):
 2. Run a holiday check at runtime, not only at startup.
 3. The NSE fetch runs AUTOMATICALLY every week. No dashboard button.
 4. If the list is not updated, show a popup asking the owner to update.
+5. (2026-11-29, later) The refresh runs when the owner logs in to the dashboard, not on an hourly timer.
 
 ## What is wrong today (found 2026-11-29)
 - src/quant/core/calendar.py marks the calendar "verified" when the CSV has any rows.
@@ -24,18 +25,22 @@ Owner decisions (2026-11-29):
 - Runtime (each bot cycle): if today is not a trading day, block NEW entries, keep exits
   running, and send one notification per day. Stale calendar at runtime = same block + alert.
 
-## Phase 3: automatic weekly refresh (no button, no scheduled task)
-- The running bot or dashboard server checks the last successful fetch date once per hour.
-- If the last successful fetch is older than 7 days, it runs fetch_nse_holidays.py itself.
+## Phase 3: refresh at dashboard login (no button, no scheduled task)
+- Trigger: a successful owner sign-in to the dashboard.
+- At login, if the last successful fetch is 7 days old or more (or never happened),
+  the dashboard runs scripts/research/fetch_nse_holidays.py itself, in a background thread.
+  The login page is not held up by the fetch.
 - On success: write the CSV only after validation (dates parse, count > 0, year covered).
   Record date and row count in data/calendar/fetch_state.json.
 - On failure: keep the old CSV, raise a CRITICAL alert, and set a popup flag so the dashboard
   asks the owner to update. The popup offers "Retry now" and "Remind me later".
 - The bot does not place orders because of a fetch. A fetch only updates the calendar.
+- If nobody logs in for more than 7 days, the calendar goes stale. The Phase 1 coverage
+  check then refuses live start, so the bot stays safe without a timer.
 
 ## Limits (say these plainly)
-- The auto-refresh runs only while the bot or dashboard process is running. Nothing
-  runs when the PC is off. The popup covers that gap on the next start.
+- The refresh runs only when the owner logs in to the dashboard. Nothing runs before the
+  first login of the week. The stale-calendar check covers that gap.
 - The fetch depends on NSE's public API. If NSE changes it, the fetch fails and the popup
   shows. It must be checked once on the trading PC before relying on it.
 - The official 2027 list is not published yet (NSE 2026 circulars came out in December 2025).
@@ -50,5 +55,6 @@ Owner decisions (2026-11-29):
 - Fetch validation rejects an empty or wrong-year response.
 
 ## Status
+- Updated 2026-11-29: refresh trigger changed from an hourly timer to dashboard login.
 - Plan written. Code, tests and PR: next step. The sandbox cannot run the full test suite
   against the live OpenAlgo or NSE, so the owner runs pytest on the trading PC before merge.
