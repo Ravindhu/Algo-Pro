@@ -121,3 +121,9 @@ def test_scheduled_jobs_have_no_time_limit_and_ignore_duplicates():
     assert "[TimeSpan]::Zero" in text
     assert "MultipleInstances IgnoreNew" in text
     assert "New-TimeSpan -Minutes 30" not in text
+
+
+def test_dashboard_has_openalgo_button_pointing_local():
+    html = (ROOT / "dashboard" / "main_dashboard.html").read_text(encoding="utf-8")
+    assert 'id="oabtn"' in html
+    assert 'window.open("http://127.0.0.1:5000/"' in html

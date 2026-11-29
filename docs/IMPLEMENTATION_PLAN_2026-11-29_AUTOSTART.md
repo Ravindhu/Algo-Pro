@@ -19,6 +19,8 @@ Reading the code (not the docs) showed:
 | C | Owner CLI for Full Auto: status / on / off, audited with the local user as actor. Off also stops the engine, as the dashboard does. | src/quant/core/autostart.py, scripts/ops/full_auto_switch.py |
 | D | Owner account check at start: warn when no owner account or no TOTP exists. Does not block start. | src/quant/core/autostart.py, start_all.py |
 
+| E | OPENALGO button in the dashboard header. Opens http://127.0.0.1:5000/ in a new tab. It does not wait for the broker login or pass a session: OpenAlgo may still ask for its own sign-in. | dashboard/main_dashboard.html |
+
 ## Not changed (owner decisions)
 - Full Auto is NOT switched on by the code; the owner runs `full_auto_switch.py --on` on the owner PC.
 - Scheduled jobs are NOT registered in this sandbox (docs/Agent/runalgo.md section 6).
