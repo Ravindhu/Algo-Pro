@@ -128,7 +128,7 @@ def startup_checks(limits_path=pathlib.Path(LIMITS_FILE),
     # 6. calendar: refuse on an unverified holiday file
     cal = TradingCalendar.from_csv(holidays_file)
     if not cal.verified:
-        reasons.append("holiday calendar is not verified; live refuses to run")
+        reasons.append("holiday calendar does not cover the next 7 days; live refuses to run")
 
     # 7. the API key must exist before anything tries to send
     try:

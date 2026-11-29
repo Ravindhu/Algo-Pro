@@ -9,24 +9,46 @@ dates as unverified (TradingCalendar.verified is False). Do not trade on unverif
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Set
+from typing import FrozenSet, Optional, Set
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
+IST = ZoneInfo("Asia/Kolkata")
+WINDOW_DAYS = 7  # the calendar must cover today plus this many days to count as verified
+
 
 class TradingCalendar:
-    def __init__(self, holidays: Set[date], verified: bool) -> None:
+    def __init__(self, holidays: Set[date], verified: bool,
+                 covered_years: FrozenSet[int] = frozenset()) -> None:
         self.holidays = holidays
         self.verified = verified
+        self.covered_years = covered_years
 
     @classmethod
-    def from_csv(cls, path) -> "TradingCalendar":
+    def from_csv(cls, path, as_of: Optional[date] = None) -> "TradingCalendar":
+        """Load the holiday file. A year counts as covered when the file has a row for it.
+
+        verified is True only when every day from as_of (IST today) to as_of + WINDOW_DAYS
+        is in a covered year. A file that ends before the window is stale, so the caller
+        must refuse to trade.
+        """
         df = pd.read_csv(Path(path), parse_dates=["date"])
         if df.empty:
             return cls(set(), verified=False)
-        return cls({d.date() for d in df["date"]}, verified=True)
+        holidays = {d.date() for d in df["date"]}
+        cal = cls(holidays, verified=False, covered_years=frozenset(d.year for d in holidays))
+        today = as_of if as_of is not None else datetime.now(IST).date()
+        cal.verified = cal.covers_window(today)
+        return cal
+
+    def covers(self, day: date) -> bool:
+        return day.year in self.covered_years
+
+    def covers_window(self, start: date, days: int = WINDOW_DAYS) -> bool:
+        return all(self.covers(start + timedelta(days=i)) for i in range(days + 1))
 
     def is_trading_day(self, day: date) -> bool:
         return day.weekday() < 5 and day not in self.holidays

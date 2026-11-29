@@ -55,6 +55,9 @@ Owner decisions (2026-11-29):
 - Fetch validation rejects an empty or wrong-year response.
 
 ## Status
+- Phase 1 DONE (2026-11-29): calendar.py covers today..today+7 (IST); a year is covered when the file has rows for it; stale = not verified. Live refusal text updated. tests/unit/test_calendar_window.py (6 tests). Full suite 2890 passed.
+- Phase 2 and 3 still open: runtime block per cycle, startup alert wiring, login-triggered NSE fetch, popup.
+- Known: tests/unit/test_calendar_holidays.py::test_calendar_is_verified_now uses the real date and will fail from 2026-12-24 until 2027 rows are loaded. That is the intended stop.
 - Updated 2026-11-29: refresh trigger changed from an hourly timer to dashboard login.
 - Plan written. Code, tests and PR: next step. The sandbox cannot run the full test suite
   against the live OpenAlgo or NSE, so the owner runs pytest on the trading PC before merge.
