@@ -24,7 +24,7 @@ import os
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple, Union
 
 from quant.audit.log import AuditLog
 
@@ -51,9 +51,10 @@ def in_start_window(now: datetime) -> bool:
     return now.weekday() < 5 and _at(now, START_WINDOW[0]) <= now < _at(now, START_WINDOW[1])
 
 
-def read_state(path) -> Dict[str, Any]:
+def read_state(path: Union[str, Path]) -> Dict[str, Any]:
     """Saved switch and last-run markers. A missing or broken file is OFF with no history."""
-    state = dict(DEFAULT_STATE)
+    state: Dict[str, Any] = {"enabled": False, "last_start_date": "", "last_report_date": "",
+                             "last_result": {}}
     try:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError, TypeError):
@@ -67,7 +68,7 @@ def read_state(path) -> Dict[str, Any]:
     return state
 
 
-def write_state(path, state: Dict[str, Any]) -> None:
+def write_state(path: Union[str, Path], state: Dict[str, Any]) -> None:
     """Atomic write (temp file, then os.replace). Never holds a secret."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -101,7 +102,8 @@ def _audit(audit: AuditLog, step: str, ok: bool, detail: str, actor: str) -> Non
     audit.append("full_auto_step", {"step": step, "ok": bool(ok), "detail": str(detail)[:200], "actor": actor})
 
 
-def run_start(*, actor: str, audit_path, state_path, steps: Dict[str, Callable[[], Tuple[bool, str]]],
+def run_start(*, actor: str, audit_path: Union[str, Path], state_path: Union[str, Path],
+              steps: Dict[str, Callable[[], Tuple[bool, str]]],
               now: Optional[datetime] = None) -> Dict[str, Any]:
     """Run the daily start steps in order. Each step returns ``(ok, detail)``. Stops at the first failure.
     The day is marked as attempted whether or not it passed (one attempt per day).
@@ -136,7 +138,8 @@ def run_start(*, actor: str, audit_path, state_path, steps: Dict[str, Callable[[
     return state["last_result"]
 
 
-def set_enabled(*, actor: str, audit_path, state_path, on: bool) -> Dict[str, Any]:
+def set_enabled(*, actor: str, audit_path: Union[str, Path], state_path: Union[str, Path],
+                on: bool) -> Dict[str, Any]:
     """Turn the switch on or off, audited. Turning it off does not stop the engine by itself."""
     state = read_state(state_path)
     state["enabled"] = bool(on)
@@ -145,7 +148,12 @@ def set_enabled(*, actor: str, audit_path, state_path, on: bool) -> Dict[str, An
     return state
 
 
-def record_report(*, state_path, day: str) -> None:
+def record_report(*, actor: str = "scheduler", audit_path: Union[str, Path],
+                  state_path: Union[str, Path], day: str) -> None:
+    """Mark the day-end report as written. ``day`` must be an ISO date (YYYY-MM-DD)."""
+    from datetime import date as _date
+    _date.fromisoformat(str(day))
     state = read_state(state_path)
     state["last_report_date"] = day
     write_state(state_path, state)
+    AuditLog(audit_path).append("full_auto_report", {"day": day, "actor": actor})

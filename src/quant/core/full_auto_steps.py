@@ -16,9 +16,10 @@ Status: PHASE 2 IMPLEMENTED (2026-11-27; wiring for phases 2 and 3; tests in tes
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple, Union
 
 from quant.core import full_auto
 from quant.core.engine_control import request_manual_start, running_pid, stop_engine
@@ -26,6 +27,8 @@ from quant.risk.kill_switch import KillSwitch
 
 ACTOR = "full-auto"
 START_MODE = "analyze"  # sandbox only (owner decision 2026-11-27)
+
+logger = logging.getLogger(__name__)
 
 
 def _analyzer_step(readonly_factory: Callable[[], Any], api_key: Callable[[], str]) -> Tuple[bool, str]:
@@ -52,14 +55,15 @@ def _screener_step(signin: Callable[[], Dict[str, Any]]) -> Tuple[bool, str]:
     return ok, str(session.get("reason") or ("Screener.in session ready" if ok else "Screener.in sign-in failed"))[:200]
 
 
-def _kill_step(kill_path) -> Tuple[bool, str]:
+def _kill_step(kill_path: Union[str, Path]) -> Tuple[bool, str]:
     switch = KillSwitch(kill_path)
     if switch.active:
-        return False, f"kill switch is ON ({switch.reason[:120]}) - not reset automatically"
+        return False, f"kill switch is ON ({str(switch.reason or 'no reason')[:120]}) - not reset automatically"
     return True, "kill switch is OFF"
 
 
-def _engine_step(pid_path, log_path, runner) -> Tuple[bool, str]:
+def _engine_step(pid_path: Union[str, Path], log_path: Union[str, Path],
+                 runner: Callable[..., Any]) -> Tuple[bool, str]:
     if running_pid(pid_path):
         return True, "engine already running (sandbox)"
     ok, message, _pid = request_manual_start(kill_active=False, mode=START_MODE, pid_path=pid_path,
@@ -67,8 +71,10 @@ def _engine_step(pid_path, log_path, runner) -> Tuple[bool, str]:
     return ok, message
 
 
-def make_steps(*, readonly_factory, api_key, login, signin, kill_path, pid_path, log_path,
-               runner) -> Dict[str, Callable[[], Tuple[bool, str]]]:
+def make_steps(*, readonly_factory: Callable[[], Any], api_key: Callable[[], str],
+               login: Callable[[], Dict[str, Any]], signin: Callable[[], Dict[str, Any]],
+               kill_path: Union[str, Path], pid_path: Union[str, Path], log_path: Union[str, Path],
+               runner: Callable[..., Any]) -> Dict[str, Callable[[], Tuple[bool, str]]]:
     """The five start steps, in order, as the callables ``full_auto.run_start`` expects."""
     return {
         "analyzer": lambda: _analyzer_step(readonly_factory, api_key),
@@ -79,8 +85,9 @@ def make_steps(*, readonly_factory, api_key, login, signin, kill_path, pid_path,
     }
 
 
-def tick(now: datetime, *, state_path, audit_path, steps: Dict[str, Callable], report: Callable[[str], Any]
-         ) -> list:
+def tick(now: datetime, *, state_path: Union[str, Path], audit_path: Union[str, Path],
+         steps: Dict[str, Callable[[], Tuple[bool, str]]],
+         report: Callable[[str], Any]) -> list:
     """Run whatever is due at ``now``. Returns the actions that ran. Never raises."""
     ran = []
     state = full_auto.read_state(state_path)
@@ -92,28 +99,38 @@ def tick(now: datetime, *, state_path, audit_path, steps: Dict[str, Callable], r
             elif action == "report":
                 day = full_auto.ist_now(now).date().isoformat()
                 report(day)
-                full_auto.record_report(state_path=state_path, day=day)
+                ran.append(action)
+                # The report itself is done; a failure to mark the day must not re-send it.
+                try:
+                    full_auto.record_report(actor=ACTOR, audit_path=audit_path, state_path=state_path,
+                                            day=day)
+                except Exception:  # noqa: BLE001 - never resend the report on a marker failure
+                    logger.exception("full_auto: could not record report marker for %s", day)
+                continue
             ran.append(action)
         except Exception:  # noqa: BLE001 - the scheduler thread must survive any single failure
+            logger.exception("full_auto: %s action failed", action)
             continue
     return ran
 
 
-def switch_off(*, audit_path, state_path, pid_path) -> Dict[str, Any]:
+def switch_off(*, audit_path: Union[str, Path], state_path: Union[str, Path],
+               pid_path: Union[str, Path]) -> Dict[str, Any]:
     """Turn Full Auto OFF and stop the engine. Sign-ins and the kill switch are left as they are."""
     state = full_auto.set_enabled(actor="owner", audit_path=audit_path, state_path=state_path, on=False)
     ok, message, pid = stop_engine(pid_path=pid_path)
     return {"enabled": state["enabled"], "engine_stopped": ok, "message": message, "pid": pid}
 
 
-def report_for_day(day: str, *, audit_paths, pnl_state_path, reports_dir) -> list:
+def report_for_day(day: str, *, audit_paths, pnl_state_path,
+                   reports_dir: Union[str, Path]) -> list:
     """Write the day-end report files. Returns their paths."""
     from quant.reporting import daily_report
     report = daily_report.build(day, audit_paths, pnl_state_path)
     return daily_report.write(report, reports_dir)
 
 
-def status(state_path, kill_path) -> Dict[str, Any]:
+def status(state_path: Union[str, Path], kill_path: Union[str, Path]) -> Dict[str, Any]:
     """Read-only status for the dashboard: switch, last start result, kill reason."""
     state = full_auto.read_state(state_path)
     switch = KillSwitch(kill_path)

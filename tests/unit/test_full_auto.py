@@ -10,6 +10,7 @@ Rules under test:
 """
 import json
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
@@ -235,3 +236,72 @@ def test_status_reports_kill_reason(paths):
     st = fas.status(paths["state"], paths["kill"])
     assert st["enabled"] is False and st["kill_active"] is True and "drawdown" in st["kill_reason"]
     assert st["mode"] == "analyze"
+
+
+# ---- silent-failure guards (2026-11-29) ---------------------------------------
+
+def test_tick_logs_a_raising_step_and_keeps_going(paths, monkeypatch, caplog):
+    """A failure that escapes an action is logged, not swallowed; the thread survives."""
+    fa.set_enabled(actor="owner", audit_path=paths["audit"], state_path=paths["state"], on=True)
+
+    def boom(**_kwargs):
+        raise RuntimeError("audit store unavailable")
+
+    monkeypatch.setattr(fa, "run_start", boom)
+    with caplog.at_level("ERROR"):
+        ran = fas.tick(MON_0900, state_path=paths["state"], audit_path=paths["audit"],
+                       steps=_all_ok(), report=lambda d: None)
+    assert ran == []                                     # the action did not complete
+    assert any("start action failed" in r.getMessage() for r in caplog.records)
+
+
+def test_step_failure_is_recorded_not_raised(paths):
+    """A step that raises is caught by run_start and stored as a failed step in state."""
+    fa.set_enabled(actor="owner", audit_path=paths["audit"], state_path=paths["state"], on=True)
+
+    def boom():
+        raise RuntimeError("analyzer down")
+
+    steps = _all_ok()
+    steps["analyzer"] = boom
+    ran = fas.tick(MON_0900, state_path=paths["state"], audit_path=paths["audit"],
+                   steps=steps, report=lambda d: None)
+    assert ran == ["start"]
+    result = fa.read_state(paths["state"])["last_result"]
+    assert result["ok"] is False and result["failed_step"] == "analyzer"
+
+
+def test_tick_does_not_resend_report_when_marker_fails(paths, monkeypatch, caplog):
+    """The report was sent, so a failing marker must be logged and NOT re-send the report."""
+    fa.set_enabled(actor="owner", audit_path=paths["audit"], state_path=paths["state"], on=True)
+    days = []
+
+    def bad_record(**_kwargs):
+        raise OSError("state path gone")
+
+    monkeypatch.setattr(fa, "record_report", bad_record)
+    with caplog.at_level("ERROR"):
+        first = fas.tick(MON_1600, state_path=paths["state"], audit_path=paths["audit"],
+                         steps=_all_ok(), report=days.append)
+    assert first == ["report"] and days == ["2026-11-30"]
+    assert any("could not record report marker" in r.getMessage() for r in caplog.records)
+
+
+def test_report_for_day_writes_files(tmp_path):
+    """report_for_day writes the day's report files and returns their paths."""
+    pnl = tmp_path / "pnl.json"
+    pnl.write_text("{}", encoding="utf-8")
+    out = fas.report_for_day("2026-11-30", audit_paths=[tmp_path / "audit.jsonl"],
+                             pnl_state_path=pnl, reports_dir=tmp_path / "reports")
+    assert out and all(Path(p).exists() for p in out)
+
+
+def test_kill_step_tolerates_missing_reason(monkeypatch, paths):
+    """A kill switch with a None reason must not raise inside the step."""
+    class _FakeSwitch:
+        active = True
+        reason = None
+
+    monkeypatch.setattr(fas, "KillSwitch", lambda _p: _FakeSwitch())
+    ok, detail = fas._kill_step(paths["kill"])
+    assert ok is False and "no reason" in detail
