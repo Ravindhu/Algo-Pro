@@ -941,6 +941,17 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         return JSONResponse({"ok": ok, "reason": reason, "symbols": symbols},
                             status_code=200 if ok else 422)
 
+    @app.get("/api/screener/symbol-search")
+    def screener_symbol_search(q: str = ""):
+        """Suggest NSE symbols as the owner types (2026-11-29). Read only; adding goes through POST /manual."""
+        from quant.data.symbol_search import search_nse
+        try:
+            key = OpenAlgoClient.api_key_from_env()
+        except RuntimeError:
+            return JSONResponse({"matches": [], "error": "OpenAlgo API key is not set"}, status_code=503)
+        return JSONResponse(search_nse(q, base_url=os.environ.get("OPENALGO_URL", "http://127.0.0.1:5000"),
+                                       api_key=key, transport=http_transport))
+
     @app.post("/api/screener/source")
     async def screener_source(request: Request):
         """Owner: switch M (manual symbols) or A (Screener.in automation) on or off (2026-11-27).
