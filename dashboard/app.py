@@ -869,6 +869,45 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
                                          "reason": reason[:200], "actor": owner[:32]})
         return JSONResponse({"ok": ok, "reason": reason}, status_code=200 if ok else 422)
 
+    @app.get("/api/openalgo/open")
+    async def openalgo_open(request: Request):
+        """Owner button: sign in to OpenAlgo now and open its /dashboard already signed in.
+
+        Runs the OpenAlgo login leg once (password, plus its own 2FA if enabled), then hands the
+        session cookie to this browser and redirects to OpenAlgo's dashboard. On failure it returns
+        a JSON error and sets no cookie. The cookie value is never logged or shown on a page.
+        """
+        from starlette.concurrency import run_in_threadpool
+        from fastapi.responses import RedirectResponse
+        from quant.core.autostart import (OPENALGO_BASE_URL, OPENALGO_COOKIE_NAME,
+                                          OPENALGO_DASHBOARD_URL, openalgo_handoff_cookie)
+        from quant.engines.core.broker_auth import AuthResult, BrokerAuth
+
+        denied = owner_denied(request)
+        if denied is not None:
+            return denied
+        actor = (signed_in(request) or "")[:32]
+
+        def _login():
+            auth = BrokerAuth(OPENALGO_BASE_URL)
+            result = AuthResult()
+            try:
+                auth.login_openalgo(result)
+            except Exception as exc:  # never show the exception text: it may carry a URL or detail
+                result.ok = False
+                result.reason = f"OpenAlgo login error ({type(exc).__name__})"
+            return result, openalgo_handoff_cookie(auth.session.jar)
+
+        result, value = await run_in_threadpool(_login)
+        ok = bool(value)
+        reason = "" if ok else (str(result.reason or "")[:200] or "OpenAlgo did not return a session")
+        AuditLog(paths["audit"]).append("openalgo_handoff", {"ok": ok, "reason": reason, "actor": actor})
+        if not ok:
+            return JSONResponse({"error": reason}, status_code=502)
+        response = RedirectResponse(OPENALGO_DASHBOARD_URL, status_code=303)
+        response.set_cookie(OPENALGO_COOKIE_NAME, value, path="/", httponly=True, samesite="lax")
+        return response
+
     @app.post("/api/engine/start")
     async def engine_start(request: Request):
         """Button: start the bot. Broker login already happened at dashboard sign-in.

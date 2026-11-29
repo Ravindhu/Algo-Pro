@@ -123,9 +123,47 @@ def test_scheduled_jobs_have_no_time_limit_and_ignore_duplicates():
     assert "New-TimeSpan -Minutes 30" not in text
 
 
-def test_dashboard_has_openalgo_button_pointing_local():
+def test_dashboard_has_openalgo_button_opens_handoff_route():
     html = (ROOT / "dashboard" / "main_dashboard.html").read_text(encoding="utf-8")
     assert 'id="oabtn"' in html
-    assert 'window.open("http://127.0.0.1:5000/dashboard"' in html
+    # the button opens the owner-only handoff route, which signs the browser in to OpenAlgo
+    assert 'window.open("/api/openalgo/open"' in html
     # main header, next to the brand, not beside SANDBOX
     assert html.index('id="oabtn"') < html.index('id="sbbtn"')
+
+
+def _jar_cookie(name, value, domain):
+    import http.cookiejar as cj
+    return cj.Cookie(version=0, name=name, value=value, port=None, port_specified=False,
+                     domain=domain, domain_specified=True, domain_initial_dot=False,
+                     path="/", path_specified=True, secure=False, expires=None,
+                     discard=True, comment=None, comment_url=None, rest={})
+
+
+def test_handoff_cookie_takes_local_session_only():
+    import http.cookiejar as cj
+    from quant.core.autostart import openalgo_handoff_cookie
+    jar = cj.CookieJar()
+    assert openalgo_handoff_cookie(jar) is None  # empty jar
+    jar.set_cookie(_jar_cookie("session", "abc123", "127.0.0.1"))
+    assert openalgo_handoff_cookie(jar) == "abc123"
+
+
+def test_handoff_cookie_ignores_other_names_and_remote_hosts():
+    import http.cookiejar as cj
+    from quant.core.autostart import openalgo_handoff_cookie
+    jar = cj.CookieJar()
+    jar.set_cookie(_jar_cookie("csrf_token", "zzz", "127.0.0.1"))
+    jar.set_cookie(_jar_cookie("session", "remote", "example.com"))
+    assert openalgo_handoff_cookie(jar) is None
+
+
+def test_handoff_route_is_owner_only_and_never_logs_cookie():
+    text = (ROOT / "dashboard" / "app.py").read_text(encoding="utf-8")
+    start = text.index('@app.get("/api/openalgo/open")')
+    body = text[start:text.index('@app.post("/api/engine/start")')]
+    assert "owner_denied(request)" in body
+    assert "set_cookie(" in body and "httponly=True" in body
+    # the cookie value must not reach the audit row or a JSON body
+    assert "value" not in body.split("AuditLog(")[1].split(")")[0]
+    assert '"error": reason' in body  # failure path returns no cookie

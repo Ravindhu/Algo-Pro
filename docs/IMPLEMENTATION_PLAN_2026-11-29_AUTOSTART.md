@@ -34,3 +34,10 @@ with temp files, autostart mode skips busy ports without prompting, dashboard co
 ## Known limits
 - The Windows auto sign-in setting is checked, not changed. Without it the at-logon job runs only after a sign-in.
 - CLAUDE.md imports docs/TESTING_RULES.md, docs/LOG_RULES.md and others, which are not in this checkout.
+
+## Item F – OPENALGO button opens OpenAlgo signed in (2026-11-30)
+- Owner clicks OPENALGO in the main header. The browser calls `GET /api/openalgo/open` (owner only).
+- The dashboard runs OpenAlgo's login leg once (password, plus its own 2FA if enabled) and reads the `session` cookie from the login jar (`autostart.openalgo_handoff_cookie`, local hosts only).
+- On success it sets that cookie on this browser (HttpOnly, SameSite=Lax, Path=/) and redirects to `http://127.0.0.1:5000/dashboard`. On failure it returns a JSON error and sets no cookie.
+- Audit row `openalgo_handoff` holds only `ok`, a short reason and the actor. The cookie value is never logged.
+- Known limit: each click is one OpenAlgo login, so OpenAlgo's rate limit (5/min per IP) applies. The route is not live-tested here; it needs a check on the owner PC with OpenAlgo running.

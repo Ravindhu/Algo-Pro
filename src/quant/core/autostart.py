@@ -20,6 +20,25 @@ def dashboard_command(python: Union[str, Path], app: Union[str, Path]) -> List[s
     return [str(python), str(app)]
 
 
+OPENALGO_BASE_URL = "http://127.0.0.1:5000"
+OPENALGO_DASHBOARD_URL = "http://127.0.0.1:5000/dashboard"
+OPENALGO_COOKIE_NAME = "session"  # OpenAlgo's Flask session cookie (SESSION_COOKIE_NAME default)
+
+
+def openalgo_handoff_cookie(jar: Any) -> Optional[str]:
+    """The OpenAlgo login cookie value from a cookie jar, for handing the owner's browser a live session.
+
+    Only a cookie scoped to this machine (127.0.0.1 or localhost) is taken. Returns None when absent.
+    The value goes straight into a Set-Cookie header and is never logged or returned to a page.
+    """
+    for cookie in jar:
+        domain = str(getattr(cookie, "domain", "") or "").lstrip(".")
+        if cookie.name == OPENALGO_COOKIE_NAME and cookie.value and (
+                domain.startswith("127.0.0.1") or domain.startswith("localhost")):
+            return str(cookie.value)
+    return None
+
+
 def owner_status(users_path: Union[str, Path]) -> Dict[str, Any]:
     """Is there an owner account, and does every owner have 2FA? Never returns a secret.
 
