@@ -55,10 +55,11 @@ Owner decisions (2026-11-29):
 - Fetch validation rejects an empty or wrong-year response.
 
 ## Status
+- 2026-11-29 cleanup: src/quant/core/session_clock.py and its test moved to Temp/Stag/old_calendar (unused; nothing in the live path imported it). Open: src/quant/engines/core/time_utils.py is_trading_day reads a missing Blue holiday file and treats weekdays as open. The supervisor market-hours gate (market_session_state) uses it. Switch it to quant/core/calendar.py before live.
 - Phase 1 DONE (2026-11-29): calendar.py covers today..today+7 (IST); a year is covered when the file has rows for it; stale = not verified. Live refusal text updated. tests/unit/test_calendar_window.py (6 tests). Full suite 2890 passed.
 - Phase 2 DONE: runtime holiday block in StrategyBot (_holiday_block): non-trading day or stale calendar blocks NEW entries each cycle, exits run, one WARNING per day. Live passes the calendar (run_strategy_bot_live.py). Paper runner has no calendar (unchanged).
 - Phase 3 DONE (fetch part): owner dashboard login runs src/quant/data/holiday_refresh.py when the last success is 7+ days old. Validates the response, keeps the old CSV on failure, records popup_required in data/calendar/fetch_state.json, writes a CRITICAL system alert to the audit trail.
-- OPEN: the dashboard POPUP UI is not built (the flag and the alert exist; the screen does not show a popup yet).
+- DECIDED (owner, 2026-11-29): no popup. The CRITICAL system alert in the Alert tab is enough. popup_required stays in the state file for reference.
 - OPEN (owner decision): block timing. The 7-day window stops entries from 25 Dec 2026. The owner asked for the year-end warning instead; a year-end WARNING alert before 25 Dec is possible if you confirm.
 - Tests: tests/unit/test_holiday_refresh.py (13 tests). Full suite 2902 passed.
 - Known: tests/unit/test_calendar_holidays.py::test_calendar_is_verified_now uses the real date and will fail from 2026-12-24 until 2027 rows are loaded. That is the intended stop.
