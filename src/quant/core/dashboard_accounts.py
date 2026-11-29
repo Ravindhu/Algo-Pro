@@ -129,7 +129,6 @@ def reset_password(name: str, token: str, new_password: str,
 def change_password(name: str, old_password: str, new_password: str,
                     path: Path = DEFAULT_USERS, now: Optional[float] = None) -> Tuple[bool, str]:
     """Signed-in password change: the OLD password is always required."""
-    stamp = time.time() if now is None else now
     users = _read(path)
     record = users.get(name)
     if record is None or not _check(old_password or "", record):

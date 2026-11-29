@@ -184,7 +184,7 @@ def test_flatten_sends_an_exit_even_when_no_bar_was_ever_seen(tmp_path):
 def test_flatten_is_not_held_by_a_stale_feed(tmp_path):
     sender = Sender()
     bot = _bot(tmp_path, sender=sender)
-    key = _open_position(bot, qty=10, px=100.0)
+    _open_position(bot, qty=10, px=100.0)
     bot._last_bar["INFY"] = {"open": 99.0, "high": 100.0, "low": 98.0, "close": 99.5,
                              "time": "x", "cycle": -100}          # far too old
     bot._policy = {"block_entries": True, "flatten": True}

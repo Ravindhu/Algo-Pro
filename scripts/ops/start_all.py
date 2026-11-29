@@ -538,7 +538,6 @@ def main() -> int:
     say(f"  docker   : {'available' if args.use_docker else 'not available (native path)'}")
     say(f"  updates  : {'ON' if args.update else 'off'}")
 
-    failures: List[str] = []
     if venv_python() is None:
         fail("project venv missing - run: python -m venv .venv")
         return 1

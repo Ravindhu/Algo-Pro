@@ -474,7 +474,6 @@ class Objective:
         # Activity-weighted aggregate: treat every inactive fold as a 0.0 fold.
         # This is what makes the number comparable ACROSS parameter sets that
         # traded in different numbers of folds.
-        activity = len(scored) / float(self.n_folds)
         padded = [s if s is not None else 0.0 for s in fold_sharpes]
         mean_sh, std_sh, min_sh, med_sh = _stats(padded)
 

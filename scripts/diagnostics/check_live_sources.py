@@ -58,8 +58,6 @@ def test_sdk():
         note("(all SDK)", "openalgo sdk", False, f"client init failed: {exc!r}")
         return
 
-    end = datetime.now()
-    start = end - timedelta(days=30)
 
     # 10Y G-Sec: the bond index is reachable as an index instrument
     for sym, exch in [("NIFTYGS10YR", "NSE_INDEX"),
@@ -167,7 +165,6 @@ def test_rbi_wss():
             continue
         # Look for the reserves figure: "765.9" style, in US$ mn or bn
         hits = re.findall(r"(\d{3}\.\d{1,2})\s*(?:billion|bn)", body, re.I)
-        hit_mn = re.findall(r"1?\(?(\d{7})\)?", body)
         found = bool(hits)
         note("forex_reserves", f"WSS {url[-22:]}", found or st == 200,
              f"HTTP {st}, bn-hits={hits[:3]}")

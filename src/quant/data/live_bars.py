@@ -128,24 +128,6 @@ class LiveBars:
 
     def _search_reply(self, symbol: str):
         return self._reader.search_symbol(self._key, symbol, self.exchange)
-        if not isinstance(reply, dict) or reply.get("status") != "success":
-            return 1
-        rows = reply.get("data")
-        if not isinstance(rows, list):
-            return 1
-        for row in rows:
-            if not isinstance(row, dict):
-                continue
-            if str(row.get("symbol", "")).upper() != symbol.upper():
-                continue
-            lot = row.get("lotsize", row.get("lot_size"))
-            try:
-                lot = int(lot)
-            except (TypeError, ValueError):
-                continue
-            if lot >= 1:
-                return lot
-        return 1
 
 
 def _lot_from_reply(reply, symbol: str):

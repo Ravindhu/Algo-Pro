@@ -89,6 +89,7 @@ DEFAULT_PATHS = {
     "users": ROOT / "data" / "dashboard_users.json",
     "recs": ROOT / "data" / "paper" / "recommendations.json",  # agent recommendations (Part B 1)
     "session_secret": ROOT / "data" / "session_secret.key",  # login signing key, created on first start
+    "api_token": ROOT / "data" / "dashboard_api_token.key",  # DASHBOARD_API_TOKEN value; rotated like the login key (no route reads it yet)
 }
 LOOP_INTERVAL_S = 60  # paper loop cycle (decision 0029)
 #: Feed card probe (decision 0033): one quote call cached for 30 s.
@@ -453,8 +454,15 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
     def session_secret() -> str:
         return key_holder["value"]
 
+    # DASHBOARD_API_TOKEN: env value wins and is never rotated (same pin rule).
+    # The file value is created on first start and rotated on the same schedule.
+    # No route reads it yet, so rotating it changes no access until one does.
+    TOKEN_PIN = os.environ.get("DASHBOARD_API_TOKEN", "")
+    if not TOKEN_PIN:
+        load_or_create_secret(paths["api_token"])
+
     def check_key_rotation() -> None:
-        """Rotate the login key when due and audit it (no key value). Never raises."""
+        """Rotate the login key and the API token when due; audit each (no value). Never raises."""
         try:
             rotated, reason = key_rotation.rotate_if_due(
                 paths["session_secret"], key_rotation.max_age_seconds(), env_pinned=bool(ENV_PIN))
@@ -463,6 +471,13 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
                 AuditLog(paths["audit"]).append("session_key_rotated", {"reason": reason, "actor": ACTOR})
         except Exception as exc:  # a failed check must never stop the dashboard
             print(f"[dashboard] login key rotation check failed: {type(exc).__name__}", flush=True)
+        try:
+            token_rotated, token_reason = key_rotation.rotate_if_due(
+                paths["api_token"], key_rotation.max_age_seconds(), env_pinned=bool(TOKEN_PIN))
+            if token_rotated:
+                AuditLog(paths["audit"]).append("api_token_rotated", {"reason": token_reason, "actor": ACTOR})
+        except Exception as exc:
+            print(f"[dashboard] API token rotation check failed: {type(exc).__name__}", flush=True)
 
     def _rotation_loop() -> None:
         while True:
@@ -470,7 +485,7 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
             check_key_rotation()
 
     check_key_rotation()  # at start: a key already past its age is replaced before any sign-in
-    if not ENV_PIN:
+    if not (ENV_PIN and TOKEN_PIN):
         threading.Thread(target=_rotation_loop, daemon=True, name="login-key-rotation").start()
 
     # Full Auto (owner decision 2026-11-27): once a minute, run whatever is due (daily start, day-end report).

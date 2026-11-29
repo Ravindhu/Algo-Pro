@@ -122,7 +122,7 @@ class LiquidityAwarePOVSlicer(POVSlicer):
                 resp = self.client.orderbook()
                 if resp and isinstance(resp, dict):
                     return resp
-        except Exception as exc:
+        except Exception:
             pass
         return None
     def _cap_child_quantity(

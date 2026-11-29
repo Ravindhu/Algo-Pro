@@ -83,7 +83,6 @@ def summarise(raw: str, limit: int = 170) -> str:
     except Exception:
         return raw[:limit].replace("\n", " ")
     if isinstance(d, dict):
-        status = d.get("status")
         parts = []
         for key in ("status", "message", "mode", "data"):
             if key in d:

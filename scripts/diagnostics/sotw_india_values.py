@@ -71,7 +71,6 @@ def main() -> int:
             continue
 
         rows = d.get("data") or []
-        meta = d.get("indicator") or {}
         india = next((r for r in rows if r.get("countryId") == "IND"), None)
 
         if india is None:

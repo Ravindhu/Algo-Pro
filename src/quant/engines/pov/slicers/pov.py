@@ -597,7 +597,6 @@ class POVSlicer(BaseSlicer):
                     allowed_strategy_labels=self.allowed_strategy_labels,
                     own_oids=own_oids,
                     min_age_sec=self.limit_expiry_pct / 100.0 * poll_sec)
-            price_type = self.order_mode
             # MUST be initialised before the branches below: MARKET runs never
             # enter the PEG/LIMIT arms, and reading an unassigned name here
             # raised UnboundLocalError - crashing every MARKET slice, which is
@@ -633,7 +632,6 @@ class POVSlicer(BaseSlicer):
                                 own_oids=own_oids, min_age_sec=0.0)
                             peg_open_child = False
                         place_price = decision.price
-                        price_type = "LIMIT"   # PEG always works as LIMIT
                         self.log(f"peg: {decision.reason} @ {place_price}")
                 elif self.order_mode == "LIMIT":
                     place_price = (
@@ -690,7 +688,6 @@ class POVSlicer(BaseSlicer):
                     raise PermissionError("order refused: client is not the guarded order gateway")
                 try:
                     arrival_window.clear()
-                    attempt_ts = datetime.now()
                     resp = self.client.send_order(
                         strategy=self.strategy_label, symbol=self.symbol,
                         action=self.order_action, exchange=self.exchange,

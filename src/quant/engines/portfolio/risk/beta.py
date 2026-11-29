@@ -137,7 +137,6 @@ def factor_loadings(returns: Sequence[float],
     if n_fac == 0:
         return {"ok": False, "alpha": None, "loadings": [], "r2": None, "n": 0,
                 "warnings": ["no factors supplied"]}
-    cols: List[List[float]] = [[1.0] * 0]  # intercept column placeholder
     rows = []
     for t in range(len(returns or [])):
         y = safe_float(returns[t])

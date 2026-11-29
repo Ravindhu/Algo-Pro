@@ -39,7 +39,6 @@ from quant.core.blue_bridge import BlueEngineUnavailable, load
 
 __all__ = [
     "LeakageGateUnavailable",
-    "LeakageReport",
     "audit",
     "require_clean",
 ]

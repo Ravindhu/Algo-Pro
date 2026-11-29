@@ -112,7 +112,6 @@ def build(**over: Any) -> ModelSpec:
             rewards = (actions * (2 * yt - 1)) - cost * actions.abs().diff(
                 prepend=torch.tensor([0.0])).abs()
             adv = rewards - rewards.mean()
-            disc = torch.tensor([gamma ** i for i in range(n)][::-1])
             returns = torch.zeros(n)
             run = 0.0
             for i in range(n - 1, -1, -1):      # discounted return-to-go

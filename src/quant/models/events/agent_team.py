@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from quant.core.blue_bridge import BlueEngineUnavailable, load
 
-__all__ = ["AgentTeamUnavailable", "STATION_ORDER", "describe_team",
+__all__ = ["AgentTeamUnavailable", "describe_team",
            "run_shift", "check_stage"]
 
 #: Ledger key subset that a station row may read. Deliberately explicit.

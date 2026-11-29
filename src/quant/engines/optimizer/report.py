@@ -113,7 +113,6 @@ def render_markdown(payload: Dict[str, Any]) -> str:
     st = payload["study"]
     v = payload["verdict"]
     p = payload["parameters"]
-    imp = payload.get("importance") or {}
 
     lines: List[str] = []
     status = v.get("status") or "UNKNOWN"

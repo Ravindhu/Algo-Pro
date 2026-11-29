@@ -153,7 +153,6 @@ def ewma_cov(returns: Sequence[Sequence[float]],
     # Weight of the most-recent observation is 1; older ones decay by lam^k.
     lam = min(max(float(lam), 0.0), 0.9999)
     weights = [lam ** (tmin - 1 - t) for t in range(tmin)]
-    wsum = sum(weights) or 1.0
 
     cov = _zeros(n, n)
     for i in range(n):

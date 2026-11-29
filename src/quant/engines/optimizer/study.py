@@ -173,8 +173,6 @@ class Study:
 
         names = sorted({k for t in usable for k in t.params})
         scores = [float(t.value) for t in usable]
-        total_mean = sum(scores) / len(scores)
-        total_var = sum((s - total_mean) ** 2 for s in scores) / len(scores)
         imp: Dict[str, float] = {}
         for name in names:
             xs = [(t.params.get(name), float(t.value)) for t in usable

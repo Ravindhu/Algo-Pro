@@ -123,12 +123,10 @@ def _project_simplex(v: Sequence[float]) -> List[float]:
     n = len(v)
     u = sorted([float(x) for x in v], reverse=True)
     css = 0.0
-    rho = 0
     theta = 0.0
     for i in range(n):
         css += u[i]
         if u[i] - (css - 1.0) / (i + 1) > 0:
-            rho = i + 1
             theta = (css - 1.0) / (i + 1)
     return [max(float(x) - theta, 0.0) for x in v]
 

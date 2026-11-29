@@ -134,7 +134,10 @@ def test_limits_write_saves_and_audits(write_client):
     assert r.status_code == 200 and r.json()["changed"]["new"] == {"max_order_quantity": 500}
     assert "max_order_quantity: 500" in limits.read_text(encoding="utf-8")
     records = [json.loads(line) for line in audit.read_text(encoding="utf-8").splitlines()]
-    assert records[-1]["kind"] == "limits_changed"
+    # find our record by kind: a background login thread can append its own
+    # line (e.g. a system alert) after this write, so "last line" is not reliable
+    changed = [r for r in records if r.get("kind") == "limits_changed"]
+    assert changed, "no limits_changed audit record was written"
 
 
 def test_limits_write_bad_value_is_422(write_client):

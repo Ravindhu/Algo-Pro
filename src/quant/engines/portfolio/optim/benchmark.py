@@ -113,7 +113,6 @@ def run_walk_forward(panel: Dict[str, List[float]], optimiser: str, *,
     equity = 1.0
     curve: List[float] = [1.0]
     rows: List[Dict[str, Any]] = []
-    weights = {n: 0.0 for n in names}
     prev_weights = {n: 0.0 for n in names}
     total_cost_bps = 0.0
     total_turnover = 0.0
@@ -178,7 +177,6 @@ def run_walk_forward(panel: Dict[str, List[float]], optimiser: str, *,
             "weights": {k: round(v, 6) for k, v in new_w.items()},
         })
         prev_weights = dict(new_w)
-        weights = dict(new_w)
         t += step
 
     if not rows:

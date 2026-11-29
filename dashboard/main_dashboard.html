@@ -528,6 +528,11 @@
   <section class="panel">
     <div class="ph">PAPER TRADING <span>simulated fills · no broker orders · no live money · ₹</span></div>
     <div class="big" id="pnl">—</div>
+    <div class="sbhead" id="kpi-row">
+      <div><small>Win rate</small><b id="kpi-winrate">—</b></div>
+      <div><small>Profit factor</small><b id="kpi-pf">—</b></div>
+      <div><small>EV per trade</small><b id="kpi-ev">—</b></div>
+    </div>
     <div style="margin:8px 0">
       <button class="go" id="loopstart" type="button" title="Start the paper loop (paper only, background)">START PAPER TRADING</button>
       <button class="stop" id="sbstop" type="button" title="Stop the paper loop. Does not close positions">STOP PAPER TRADING</button>
@@ -1135,6 +1140,9 @@
     $("sb-winrate").textContent = pct(p.win_rate);
     $("sb-pf").textContent = p.profit_factor == null ? "—" : p.profit_factor.toFixed(2);
     $("sb-ev").textContent = money(p.ev_per_trade);
+    $("kpi-winrate").textContent = pct(p.win_rate);
+    $("kpi-pf").textContent = p.profit_factor == null ? "—" : p.profit_factor.toFixed(2);
+    $("kpi-ev").textContent = money(p.ev_per_trade);
     $("sb-evpct").textContent = pct2(p.ev_pct_per_trade);
     $("sb-avgwin").textContent = money(p.avg_win);
     $("sb-avgloss").textContent = money(p.avg_loss);

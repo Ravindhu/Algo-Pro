@@ -135,7 +135,7 @@ def ridge_predict(fitted: Dict[str, Any], X: Sequence[Sequence[float]]
     squash shifts the decision threshold by the base rate and degrades a
     perfectly separable rule (the bug that the ridge-recovery test caught).
     """
-    beta, centre, y_mu = fitted["beta"], fitted["centre"], fitted["y_mu"]
+    beta, centre = fitted["beta"], fitted["centre"]
     out: List[float] = []
     for row in X:
         try:

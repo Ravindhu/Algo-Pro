@@ -394,7 +394,7 @@ def main(argv=None) -> int:
 
     if not args.no_save:
         try:
-            paths = ensure_dirs()
+            ensure_dirs()
             store = StudyStore(name)
             for rec in result.study.trials:
                 store.append(rec)

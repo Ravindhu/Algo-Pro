@@ -117,7 +117,6 @@ class OpenAlgoPortfolioProvider(PortfolioProvider):
         return self._cache
 
     def _fetch(self) -> Dict[str, Any]:
-        out: Dict[str, Any] = {}
         warnings: List[str] = []
         if self.client is None:
             return {"meta": {"ok": False, "warnings": [

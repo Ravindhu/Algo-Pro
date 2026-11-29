@@ -113,7 +113,6 @@ def test_expired_recommendation_is_409(env):
     client, paths, _ = env
     _sign_in(client, "Owner", "owner-password-1")
     entry = recs.put("s", "max_daily_loss", None, 100.0, "r", paths["recs"], now=time.time(), ttl_s=10)
-    later = time.time() + 20
     import quant.core.recommendations as r
     res = client.post("/api/flow/apply", json={"id": entry["id"]})
     # route uses real time; force expiry by aging the entry on disk

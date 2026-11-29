@@ -225,7 +225,6 @@ def cap_tilt(prior: Dict[str, float], tilted: Dict[str, float], *,
                 "capped": False}
     f = max_tilt / tilt
     out = {k: (safe_float(prior.get(k)) or 0.0) + dev[k] * f for k in keys}
-    total = sum(abs(v) for v in out.values())
     return {"weights": {k: round(v, 8) for k, v in out.items()},
             "tilt_before": round(tilt, 6),
             "tilt_after": round(sum(abs(out[k] - (safe_float(prior.get(k)) or 0.0))
