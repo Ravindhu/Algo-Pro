@@ -75,7 +75,7 @@ def test_start_does_not_run_the_broker_login(tmp_path):
     assert rc == 0 and seen == {"mode": "paper"}
 
 
-def test_start_passes_the_mode_to_the_supervisor():
+def test_start_passes_the_mode_to_the_supervisor(tmp_path):
     recorded = {}
 
     class _Popen:
@@ -87,12 +87,10 @@ def test_start_passes_the_mode_to_the_supervisor():
     eng.subprocess.Popen = _Popen
     try:
         ok, message, pid = eng.start_engine(kill_active=False, mode="live",
-                                            pid_path=Path(os.devnull + ".pid"),
-                                            log_path=Path(os.devnull + ".log"))
+                                            pid_path=tmp_path / "engine.pid",
+                                            log_path=tmp_path / "engine.log")
     finally:
         eng.subprocess.Popen = original
-        for p in (Path(os.devnull + ".pid"), Path(os.devnull + ".log")):
-            p.unlink(missing_ok=True)
     assert ok and pid == 4242
     assert recorded["cmd"][-2:] == ["--mode", "live"]
     assert "live" in message
