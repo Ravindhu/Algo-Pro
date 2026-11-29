@@ -149,8 +149,8 @@ def start_engine(*, kill_active: bool, pid_path: Path = PID_FILE, log_path: Path
     ``mode`` is passed straight to the supervisor as ``--mode``; it decides WHICH bot entry
     point the supervisor runs (paper: run_strategy_bot.py, live: run_strategy_bot_live.py).
     It does not relax anything: a live run is still refused by the bot unless config/bot.yaml
-    says ``mode: live`` AND ``live_enabled: true`` AND the live approval + limits hash + a
-    passing startup reconciliation all hold.
+    says ``mode: live`` AND ``live_enabled: true`` AND the OpenAlgo analyzer is OFF
+    (LiveApproval was removed 2026-11-25).
     """
     if not supervisor.is_file():
         return False, f"refused: supervisor not found at {supervisor}", None
