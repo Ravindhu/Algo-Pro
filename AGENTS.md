@@ -23,7 +23,7 @@ resolve from the repo root.
 | Purpose | Path |
 |---|---|
 | **Primary implementation target** | `./` (repo root) |
-| Engine (wrap, do not copy) | `src/quant/blue_engine/` (moved here 2026-11-14) |
+| Engine (wrap, do not copy) | `src/quant/engines/` (the Blue engine; was `blue_engine/` before 2026-11-14) |
 | v5 flow scaffolding (fill in) | `src/quant/` |
 | Staging / scratch workspace | `Temp/` |
 | SOP (update daily) | `docs/My_trading_system_SOP/SOP.md` |
@@ -97,7 +97,6 @@ Project layout
 │
 ├── tests/
 │   ├── unit/                    # system-level tests (dashboards, ops, Blue-backed)
-│   ├── parity/                  # local vs blue_engine numeric parity
 │   ├── integration/
 │   ├── replay/
 │   └── fixtures/                # shared by tests/unit and src/quant/tests
@@ -108,7 +107,7 @@ Project layout
 │   ├── SOP.md
 │   ├── decisions/               # one note per design decision
 │   ├── audits/                  # dated audit reports
-│   └── skills/                  # per-stage agent skill docs (moved from Blue_engine)
+│   └── skills/                  # per-stage agent skill docs (moved from the Blue engine)
 │
 ├── rules/                       # project rules
 └── patches/                     # upstream OpenAlgo patches
@@ -245,7 +244,7 @@ Read both before changing pipeline, risk, execution, or dashboard code.
 
 | Surface | Role | Rule |
 |---|---|---|
-| `src/quant/blue_engine/**` | Existing working engine | **Wrap, never copy.** Do not fork logic into other `src/quant/` packages. |
+| `src/quant/engines/**` | Existing working engine | **Wrap, never copy.** Do not fork logic into other `src/quant/` packages. |
 | `src/quant/**` (rest) | v5 flow target | Fill scaffolds in flow order. Keep the `Flow stage:` line accurate. |
 
 1. Build stages in flow order. Stage names must match the SVG and the doc.
@@ -289,7 +288,7 @@ checked, which is what the rules protect.
 
 ### Reuse map (wrap, do not copy)
 
-| Need | Reuse from `src/quant/blue_engine/` |
+| Need | Reuse from `src/quant/engines/` |
 |---|---|
 | Risk gate, kill switch | `core/risk_gate.py`, `core/kill_switch_store.py` |
 | Paper fills | `core/paper_broker.py`, `core/paper_shift.py` |
@@ -463,7 +462,7 @@ For every significant change:
 
 1. Understand the existing implementation.
 2. Identify which v5 flow stage the change belongs to. If it fits no stage, stop and ask.
-3. Confirm a `src/quant/blue_engine/` target to wrap — never re-implement it under `src/quant/`.
+3. Confirm a `src/quant/engines/` target to wrap — never re-implement it under `src/quant/`.
 4. Design the change. Record it in `docs/decisions/` if it alters flow order or ownership.
 5. Implement the change.
 6. Test the change (unit first, then integration).
@@ -474,7 +473,7 @@ For every significant change:
 11. Run the relevant tests.
 12. Run the full regression suite: `pytest` (no args). The paths live in
     `pyproject.toml [tool.pytest.ini_options] testpaths` — one place only:
-    `tests/unit`, `src/quant/tests`, `tests/parity`, `src/quant/blue_engine/tests`.  
+    `tests/unit`, `src/quant/tests`.  
 13. Update documentation (SVG + flow doc + this file together if a stage moved).
 14. Review file organization.
 15. Review logging and error handling.
@@ -655,7 +654,7 @@ Each production model should have:
 
 online statergy Backtesting optune hyperperameter optimizer
 
-Reuse `src/quant/blue_engine/optimizer/` (Optuna). Do not build a second HPO stack.
+Reuse `src/quant/engines/optimizer/` (Optuna). Do not build a second HPO stack.
 
 1.select one statergy 
   The Ultimate 10-Parameter Visual Workflow in dashboard
