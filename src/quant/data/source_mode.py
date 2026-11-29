@@ -3,7 +3,8 @@
 Rule (owner request):
   * M on, A off  -> the bot uses the manual symbols only.
   * A on, M off  -> the bot uses the Screener.in selection only.
-  * Both on, or both off -> both paths work.
+  * Both on -> both paths work.
+  * Both off -> neither path works: no new symbols (owner decision 2026-11-29).
 
 File: ``data/screened/source_mode.json`` = ``{"manual": bool, "automation": bool}``.
 Never raises on read. Writes are atomic (temp file + os.replace).
@@ -62,11 +63,13 @@ def set_flag(path, key: str, on: bool) -> Dict[str, bool]:
 
 
 def effective(state: Dict[str, Any]) -> Tuple[bool, bool]:
-    """``(use_manual, use_screener)`` for a state. Exactly one switch on picks that path only."""
+    """``(use_manual, use_screener)`` for a state. One switch on picks that path only; both off picks none."""
     manual = state.get("manual") is True
     automation = state.get("automation") is True
     if manual and not automation:
         return True, False
     if automation and not manual:
         return False, True
-    return True, True  # both on, or both off: both paths work
+    if manual and automation:
+        return True, True  # both on: both paths work
+    return False, False    # both off: no new symbols (owner decision 2026-11-29)

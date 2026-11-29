@@ -1,7 +1,7 @@
 """M (manual) and A (automation) source switches, and manual-first ordering (2026-11-27).
 
 Rules under test:
-1. M on alone -> manual only. A on alone -> Screener.in only. Both on or both off -> both paths.
+1. M on alone -> manual only. A on alone -> Screener.in only. Both on -> both paths. Both off -> none.
 2. The refresh obeys the switches: the Screener.in scrape and selection are skipped when A is not in use.
 3. Each written row is tagged source manual|screener; the panel lists manual rows first.
 4. Only the owner can flip a switch; each flip is audited.
@@ -30,7 +30,7 @@ NOW = datetime(2026, 11, 27, 10, 0)
     ({"manual": True, "automation": False}, (True, False)),
     ({"manual": False, "automation": True}, (False, True)),
     ({"manual": True, "automation": True}, (True, True)),
-    ({"manual": False, "automation": False}, (True, True)),
+    ({"manual": False, "automation": False}, (False, False)),
 ])
 def test_switch_rule(state, expected):
     assert sm.effective(state) == expected
@@ -94,9 +94,16 @@ def test_automation_only_drops_manual_names_and_scrapes(tmp_path, monkeypatch):
     assert calls == [1]
 
 
-def test_both_off_or_both_on_uses_both(tmp_path, monkeypatch):
-    assert _run(tmp_path, monkeypatch, {"manual": False, "automation": False})["symbols"] == ["RELIANCE", "INFY"]
+def test_both_on_uses_both(tmp_path, monkeypatch):
     assert _run(tmp_path, monkeypatch, {"manual": True, "automation": True})["symbols"] == ["RELIANCE", "INFY"]
+
+
+def test_both_off_uses_no_source(tmp_path, monkeypatch):
+    calls = []
+    out = _run(tmp_path, monkeypatch, {"manual": False, "automation": False},
+               scrape=lambda: calls.append(1) or {"ok": True})
+    assert "symbols" not in out   # nothing written: the bot gets no new symbols
+    assert calls == []            # and the Screener.in scrape does not run
 
 
 def test_manual_only_does_not_scrape(tmp_path, monkeypatch):

@@ -81,11 +81,11 @@ def test_broken_source_mode_file_means_manual_only(tmp_path):
     assert sm.effective(sm.read(f)) == (True, False)
 
 
-def test_explicit_both_off_still_means_both_paths(tmp_path):
-    # An owner who saved both switches OFF keeps the existing rule: both paths work.
+def test_explicit_both_off_means_no_path(tmp_path):
+    # Owner decision 2026-11-29: both switches OFF stops both paths.
     f = tmp_path / "source_mode.json"
     f.write_text('{"manual": false, "automation": false}', encoding="utf-8")
-    assert sm.effective(sm.read(f)) == (True, True)
+    assert sm.effective(sm.read(f)) == (False, False)
 
 
 # ---- item 12: failed scheduled login reaches the dashboard -------------------------------
