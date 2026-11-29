@@ -8,6 +8,8 @@ Rules under test:
 5. The value is never returned in the result.
 """
 import json
+import os
+import stat
 import time
 
 import pytest
@@ -121,7 +123,10 @@ def test_missing_target_file_is_created_with_only_that_key(env, tmp_path):
     assert ok is True and "saved to" in reason
     assert read_env_value(missing, "OPENALGO_USERNAME") == "newuser"
     assert missing.read_text(encoding="utf-8").count("=") == 1      # nothing else in it
-    assert (missing.stat().st_mode & 0o777) == 0o600
+    if os.name != "nt":
+        # POSIX only: Windows ignores chmod and reports every file as 0o666, so the
+        # owner-only mode is asserted where the OS can actually express it (2026-11-29).
+        assert stat.S_IMODE(missing.stat().st_mode) == 0o600
 
 
 def test_result_never_contains_the_value(env):
