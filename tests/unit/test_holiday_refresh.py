@@ -167,3 +167,12 @@ def test_runtime_no_block_on_open_day_and_no_calendar():
     cal = TradingCalendar.from_csv(ROOT / "config" / "calendar" / "holidays.csv", as_of=dt.date(2026, 11, 30))
     assert StrategyBot._holiday_block(_bot_stub(cal), dt.datetime(2026, 11, 30, 10, 0)) is None
     assert StrategyBot._holiday_block(_bot_stub(None), dt.datetime(2026, 12, 25, 10, 0)) is None
+
+
+def test_owner_login_refreshes_even_when_fresh(paths):
+    paths["state"].write_text(json.dumps({"last_success": (NOW - dt.timedelta(hours=1)).isoformat()}))
+    payload = _payload_fn({2026: _answer(_hol("2026-12-25", "Christmas"), year=2026)})
+    res = hr.run_if_due(base_url="http://x", api_key_provider=lambda: KEY, csv_path=paths["csv"],
+                        state_path=paths["state"], audit_append=lambda k, d: None, now=NOW,
+                        payload_fn=payload, force=True)
+    assert res["status"] == "updated"

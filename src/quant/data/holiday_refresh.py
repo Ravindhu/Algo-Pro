@@ -157,9 +157,11 @@ def run_if_due(*, base_url: str, api_key_provider: Callable[[], str], csv_path: 
                state_path: pathlib.Path, audit_append: Callable[[str, Dict[str, Any]], None],
                now: Optional[dt.datetime] = None,
                transport: Optional[Callable[..., Dict[str, Any]]] = None,
-               payload_fn: Optional[Callable[[int], Dict[str, Any]]] = None) -> Dict[str, Any]:
+               payload_fn: Optional[Callable[[int], Dict[str, Any]]] = None,
+               force: bool = False) -> Dict[str, Any]:
+    """Refresh the CSV. force=True (owner login, owner decision 2026-11-29) refreshes every time."""
     now = now or dt.datetime.now(IST)
-    if not is_due(read_state(state_path), now):
+    if not force and not is_due(read_state(state_path), now):
         return {"status": "fresh"}
     return refresh(now, base_url=base_url, api_key_provider=api_key_provider, csv_path=csv_path,
                    state_path=state_path, audit_append=audit_append, transport=transport,

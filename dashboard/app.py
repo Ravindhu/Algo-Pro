@@ -571,6 +571,7 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
                 "base_url": os.environ.get("OPENALGO_URL", "http://127.0.0.1:5000"),
                 "api_key_provider": OpenAlgoClient.api_key_from_env,
                 "transport": http_transport,
+                "force": True,  # refresh on every owner login (owner decision 2026-11-29)
                 "csv_path": ROOT / "config" / "calendar" / "holidays.csv",
                 "state_path": ROOT / "data" / "calendar" / "fetch_state.json",
                 "audit_append": lambda kind, data: AuditLog(paths["audit"]).append(kind, data),

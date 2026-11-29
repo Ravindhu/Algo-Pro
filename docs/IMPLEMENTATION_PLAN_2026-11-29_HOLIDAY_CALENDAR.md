@@ -65,6 +65,7 @@ Owner decisions (2026-11-29):
 - src/quant/openalgo_platform/utils/trading_calendar.py stays where it is (it is the platform's universe file).
 
 ## Status
+- 2026-11-29: owner login refreshes the CSV every time (force=True). The 7-day rule now applies only when run_if_due is called without force.
 - 2026-11-29 cleanup: src/quant/core/session_clock.py and its test moved to Temp/Stag/old_calendar (unused; nothing in the live path imported it). Open: src/quant/engines/core/time_utils.py is_trading_day reads a missing Blue holiday file and treats weekdays as open. The supervisor market-hours gate (market_session_state) uses it. Switch it to quant/core/calendar.py before live.
 - Phase 1 DONE (2026-11-29): calendar.py covers today..today+7 (IST); a year is covered when the file has rows for it; stale = not verified. Live refusal text updated. tests/unit/test_calendar_window.py (6 tests). Full suite 2890 passed.
 - Phase 2 DONE: runtime holiday block in StrategyBot (_holiday_block): non-trading day or stale calendar blocks NEW entries each cycle, exits run, one WARNING per day. Live passes the calendar (run_strategy_bot_live.py). Paper runner has no calendar (unchanged).
