@@ -42,9 +42,11 @@ DEFAULT_WORKERS = 4   # parallel quote requests; keep low unless the broker allo
 
 def _enrich_one(row: Dict[str, Any], quote_fn: Callable[[str, str], Any], exchange: str,
                 sandbox_circuit_pct: Optional[float] = None,
-                surveillance_fn: Optional[Callable[[str], Optional[bool]]] = None) -> Dict[str, Any]:
+                surveillance_fn: Optional[Callable[[str], Optional[bool]]] = None,
+                ws_band_fn: Optional[Callable[[str], Any]] = None) -> Dict[str, Any]:
     result = enrich_candidates([row], lambda s, _e: quote_fn(s, exchange), exchange=exchange,
-                               sandbox_circuit_pct=sandbox_circuit_pct, surveillance_fn=surveillance_fn)
+                               sandbox_circuit_pct=sandbox_circuit_pct, surveillance_fn=surveillance_fn,
+                               ws_band_fn=ws_band_fn)
     out = result["candidates"][0]
     out["_failed"] = bool(result["failed"])
     return out
@@ -54,13 +56,15 @@ def enrich_parallel(rows: List[Dict[str, Any]], quote_fn: Callable[[str, str], A
                     workers: int = DEFAULT_WORKERS,
                     sandbox_circuit_pct: Optional[float] = None,
                     surveillance_fn: Optional[Callable[[str], Optional[bool]]] = None,
+                    ws_band_fn: Optional[Callable[[str], Any]] = None,
                     ) -> List[Dict[str, Any]]:
     """Enrich every row with its band and flag. Returns rows in the same order. Never raises for one row."""
     if not rows:
         return []
     with ThreadPoolExecutor(max_workers=max(1, int(workers))) as pool:
         return list(pool.map(
-            lambda r: _enrich_one(r, quote_fn, exchange, sandbox_circuit_pct, surveillance_fn), rows))
+            lambda r: _enrich_one(r, quote_fn, exchange, sandbox_circuit_pct, surveillance_fn, ws_band_fn),
+            rows))
 
 
 def refresh_once(candidates: List[Dict[str, Any]], quote_fn: Callable[[str, str], Any], target,
@@ -68,16 +72,18 @@ def refresh_once(candidates: List[Dict[str, Any]], quote_fn: Callable[[str, str]
                  bse_quote_fn: Optional[Callable[[str, str], Any]] = None,
                  workers: int = DEFAULT_WORKERS, as_of: Any = None,
                  sandbox_circuit_pct: Optional[float] = None,
-                 surveillance_fn: Optional[Callable[[str], Optional[bool]]] = None) -> Dict[str, Any]:
+                 surveillance_fn: Optional[Callable[[str], Optional[bool]]] = None,
+                 ws_band_fn: Optional[Callable[[str], Any]] = None) -> Dict[str, Any]:
     """Enrich, screen and write the screen file atomically. Returns a summary dict (no exceptions for data).
 
     ``as_of`` becomes the file's ``as_of`` stamp and MUST be the clock the bot will judge it with.
     ``make_screen_refresher`` passes its own ``now``, so the two cannot drift.
     """
     nse_list, bse_list, unresolved = split_for_screen(candidates, lookup_bse or (lambda code: None))
-    nse_rows = enrich_parallel(nse_list, quote_fn, "NSE", workers, sandbox_circuit_pct, surveillance_fn)
+    nse_rows = enrich_parallel(nse_list, quote_fn, "NSE", workers, sandbox_circuit_pct, surveillance_fn,
+                               ws_band_fn)
     bse_rows = (enrich_parallel(bse_list, bse_quote_fn or quote_fn, "BSE", workers, sandbox_circuit_pct,
-                                surveillance_fn)
+                                surveillance_fn, ws_band_fn)
                 if bse_list else [])
     all_rows = nse_rows + bse_rows
 
@@ -235,10 +241,15 @@ def make_screen_refresher(reader, api_key: str, *, source, target,
         # A failed fetch returns a lookup that always answers None (unknown), so the fail-closed
         # drop in screen_rows still applies - this never marks a symbol clean on a guess.
         surveillance_fn = _surveillance_lookup(reader)
+        # Real circuit band from the WebSocket feed (2026-11-30): mStock's REST quote carries no
+        # band when the analyzer is ON, so subscribe the screened symbols in Depth mode and use the
+        # real band. It is the preferred source (band_source "broker_ws"); when the feed gives
+        # nothing the REST quote / sandbox path is unchanged. Best-effort, never raises.
+        ws_band_fn = _ws_band_lookup([str(r.get("symbol") or "") for r in candidates], api_key)
         out = refresh_once(candidates, lambda s, e: reader.quotes(api_key, s, e), target,
                            lookup_bse=openalgo_bse_lookup, as_of=now,
                            sandbox_circuit_pct=SANDBOX_CIRCUIT_PCT if sandbox else None,
-                           surveillance_fn=surveillance_fn)
+                           surveillance_fn=surveillance_fn, ws_band_fn=ws_band_fn)
         out["scrape"] = scrape_note
         out["sandbox_band"] = bool(sandbox)
         return out
@@ -264,6 +275,23 @@ def _surveillance_lookup(reader) -> Any:
         from quant.data import nse_asm
         return nse_asm.surveillance_lookup()
     except Exception:  # noqa: BLE001 - surveillance is best-effort; failure stays unknown
+        return None
+
+
+def _ws_band_lookup(symbols: List[str], api_key: str) -> Any:
+    """A per-cycle ``symbol -> {upper_circuit, lower_circuit, prev_close} | None`` real-band lookup.
+
+    One WebSocket round-trip for every screened symbol (Depth mode), the only source of a real
+    circuit band while the REST quote is sandboxed. Returns None when the feed yields nothing, so
+    enrich_candidates falls back to the REST quote exactly as before. Never raises.
+    """
+    wanted = [s for s in (str(x or "").strip().upper() for x in symbols) if s]
+    if not wanted or not api_key:
+        return None
+    try:
+        from quant.data import ws_circuit_band
+        return ws_circuit_band.band_lookup_from_ws(wanted, api_key=api_key)
+    except Exception:  # noqa: BLE001 - the feed is best-effort
         return None
 
 

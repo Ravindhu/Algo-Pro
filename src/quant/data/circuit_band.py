@@ -155,6 +155,7 @@ def enrich_candidates(candidates: Any, reader: Optional[QuoteReader],
                       prev_close_fn: Optional[Callable[[str], Optional[float]]] = None,
                       *, sandbox_circuit_pct: Optional[float] = None,
                       surveillance_fn: Optional[Callable[[str], Optional[bool]]] = None,
+                      ws_band_fn: Optional[Callable[[str], Optional[Dict[str, Any]]]] = None,
                       ) -> Dict[str, Any]:
     """Add ``circuit_pct`` / ``asm_gsm`` to each candidate from the broker quote.
 
@@ -170,11 +171,16 @@ def enrich_candidates(candidates: Any, reader: Optional[QuoteReader],
     # definite True/False is used; None (source unreachable) keeps the flag unknown, so the
     # fail-closed drop in screen_rows still applies. The exchange list is the source of truth,
     # so this is not a relaxation - it is verification from the authoritative record.
+    # ws_band_fn (2026-11-30): a REAL circuit band from OpenAlgo's WebSocket feed (Depth mode),
+    # the only source of a real band when the REST quote is sandboxed. It is asked FIRST; when it
+    # returns a band it wins (band_source "broker_ws"), because a real exchange band must beat a
+    # fabricated sandbox one. The band is validated by the same band_from_quote rules; a band that
+    # fails validation falls through to the REST quote / sandbox path unchanged.
     failed = []
     enriched = 0
     for row in rows:
         symbol = str(row.get("symbol") or "").strip().upper()
-        if reader is None:
+        if reader is None and ws_band_fn is None:
             row.setdefault("circuit_pct", None)
             row.setdefault("asm_gsm", None)
             row["band_reason"] = "no quote source configured"
@@ -187,7 +193,7 @@ def enrich_candidates(candidates: Any, reader: Optional[QuoteReader],
             except Exception:  # noqa: BLE001 - a price lookup must not stop the screen
                 close = None
         try:
-            reply = reader(symbol, exchange)
+            reply = reader(symbol, exchange) if reader is not None else None
         except Exception as exc:  # noqa: BLE001 - one symbol must not stop the others
             row.setdefault("circuit_pct", None)
             row.setdefault("asm_gsm", None)
@@ -197,6 +203,23 @@ def enrich_candidates(candidates: Any, reader: Optional[QuoteReader],
 
         band = band_from_quote(reply, prev_close=close)
         row["band_source"] = "broker"
+        # Prefer a REAL band from the WebSocket feed when the REST quote did not give one.
+        ws_band = None
+        if ws_band_fn is not None and band["circuit_pct"] is None:
+            try:
+                ws_band = ws_band_fn(symbol)
+            except Exception:  # noqa: BLE001 - the feed is best-effort
+                ws_band = None
+        if ws_band:
+            ws_reply = {"status": "success", "data": {
+                "upper_circuit_limit": ws_band.get("upper_circuit"),
+                "lower_circuit_limit": ws_band.get("lower_circuit"),
+                "prev_close": ws_band.get("prev_close"),
+            }}
+            ws_band_calc = band_from_quote(ws_reply)
+            if ws_band_calc["circuit_pct"] is not None:
+                band = ws_band_calc
+                row["band_source"] = "broker_ws"
         if (sandbox_circuit_pct is not None and band["circuit_pct"] is None
                 and band["reason"] == _NO_LIMITS):
             band = {"circuit_pct": float(sandbox_circuit_pct), "prev_close": band["prev_close"], "reason": ""}
