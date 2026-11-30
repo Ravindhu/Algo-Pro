@@ -216,6 +216,8 @@
   @keyframes flowblink { to { opacity: .25; } }
   #flowbox g.stg { cursor: pointer; }
   #flownode { margin-top: 10px; }
+  #miro-tools[hidden], #miro-pane-map[hidden], #miro-pane-flow[hidden] { display: none; }
+  #miro-tabs { display: flex; gap: 2px; }
   #flownode[hidden] { display: none; }
   .limgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
   .one { padding-top: 8px; }
@@ -335,6 +337,7 @@
   <span class="chip" id="feed">feed —</span>
   <span class="chip" id="market">market —</span>
   <span class="chip" id="conn">connecting…</span>
+  <span class="chip" id="capital" title="Broker account capital: available cash + holdings value (read-only, from the broker)">capital —</span>
   <span class="modes">
     <button id="mode-paper" type="button" class="on" title="Paper trading (simulated, no broker orders)">PAPER</button>
     <button id="mode-live" type="button" class="off" title="Refused: live needs owner approval (decision 0017)">LIVE</button>
@@ -538,32 +541,29 @@
 </div>
 </div>
 
-<div class="modal" id="flowmodal" hidden role="dialog" aria-modal="true" aria-labelledby="flowtitle">
-  <div class="sheet">
-    <div class="sheet-h">
-      <div><b id="flowtitle">QUANT SYSTEM FLOW · v5</b> <span>live node status · red blinks = error · amber = warning · click a node for its recommendation</span></div>
-      <button type="button" id="flowclose">CLOSE ×</button>
-    </div>
-    <div class="sheet-b">
-      <h3>Algo trading system: full flow, v5</h3>
-      <p>Source: quant_system_flow_v5.svg. Colours come from /api/overview (flow). Nodes not named below are ok.</p>
-      <div id="flowbox" style="background:#f7f6f1;padding:8px;border-radius:4px;overflow:auto"></div>
-      <div id="flownode" class="panel" hidden></div>
-      <div class="ph" style="margin-top:10px">Node status <span id="flowsum"></span></div>
-      <ul id="flowissues"></ul>
-    </div>
-  </div>
-</div>
-
 <div class="modal" id="miromodal" hidden role="dialog" aria-modal="true" aria-labelledby="mirotitle">
   <div class="sheet">
     <div class="sheet-h">
-      <div><b id="mirotitle">MIRO MAP · QUANT FLOW</b> <span>zoom with buttons · scroll the map</span></div>
-      <span class="mirotools"><button type="button" id="mirozin">ZOOM +</button> <button type="button" id="mirozout">ZOOM −</button> <button type="button" id="mirofit">FIT</button></span>
+      <div><b id="mirotitle">MIRO MAP · QUANT FLOW</b> <span id="miro-sub">zoom with buttons · scroll the map</span></div>
+      <div class="tabs" role="tablist" id="miro-tabs" style="margin:0;border:0">
+        <button type="button" role="tab" class="tab on" data-mtab="map" aria-selected="true">MIRO MAP</button>
+        <button type="button" role="tab" class="tab" data-mtab="flow" aria-selected="false">FLOW</button>
+      </div>
+      <span class="mirotools" id="miro-tools"><button type="button" id="mirozin">ZOOM +</button> <button type="button" id="mirozout">ZOOM −</button> <button type="button" id="mirofit">FIT</button></span>
       <button type="button" id="miroclose">CLOSE ×</button>
     </div>
     <div class="sheet-b">
-      <div id="mirobox" style="background:#f7f6f1;padding:8px;border-radius:4px;overflow:auto;max-height:78vh"></div>
+      <div id="miro-pane-map">
+        <div id="mirobox" style="background:#f7f6f1;padding:8px;border-radius:4px;overflow:auto;max-height:78vh"></div>
+      </div>
+      <div id="miro-pane-flow" hidden>
+        <h3>Algo trading system: full flow, v5</h3>
+        <p>Source: quant_system_flow_v5.svg. Colours come from /api/overview (flow). Nodes not named below are ok.</p>
+        <div id="flowbox" style="background:#f7f6f1;padding:8px;border-radius:4px;overflow:auto"></div>
+        <div id="flownode" class="panel" hidden></div>
+        <div class="ph" style="margin-top:10px">Node status <span id="flowsum"></span></div>
+        <ul id="flowissues"></ul>
+      </div>
     </div>
   </div>
 </div>
@@ -1075,7 +1075,7 @@
     "#manual-hint",
     "#setupform > p.d", "#setupform span.d:not(#su-daily-inr):not(#su-strat-inr)", "#brokerage-example",
     "#limitform > p.d", "#limitform > div.d",
-    "#flowmodal .sheet-b > p",
+    "#miro-pane-flow > p",
     "#sbmodal p.d:not(#eqnote)", "#sbmodal small.d",
     "#pfmodal p.d", "#setmodal p.d",
     "#acctbox p.d:not(#acct-who)"
@@ -1559,23 +1559,35 @@
   // ---- Flow popup: the real v5 diagram from quant_system_flow_v5.svg (window.FLOW_SVG) ----
   $("flowbox").innerHTML = window.FLOW_SVG || "<p class='d'>Flow diagram not found: run scripts/ops/make_flow_svg.py.</p>";
 
-  const modal = $("flowmodal");
-  const openFlow = () => { modal.hidden = false; $("flowclose").focus(); };
-  const closeFlow = () => { modal.hidden = true; $("flowbtn").focus(); };
-  $("flowbtn").onclick = openFlow;
-  $("flowclose").onclick = closeFlow;
-  modal.addEventListener("click", e => { if (e.target === modal) closeFlow(); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !modal.hidden) closeFlow(); });
-
   // ---- Miro map popup: zoomable copy of the Miro-style map (window.MIRO_SVG) ----
   $("mirobox").innerHTML = window.MIRO_SVG || "<p class='d'>Miro map not found: check assets/miro_map.js.</p>";
   const miroModal = $("miromodal");
   const miroSvg = () => document.getElementById("miroflow");
   let miroScale = 1;
+  let miroTab = "map";
   const miroApply = () => { const s = miroSvg(); if (s) s.style.width = (miroScale * 100) + "%"; };
-  const openMiro = () => { miroModal.hidden = false; miroApply(); $("miroclose").focus(); syncActive(); };
-  const closeMiro = () => { miroModal.hidden = true; $("mirobtn").focus(); syncActive(); };
-  $("mirobtn").onclick = openMiro;
+  // Strip tab inside the Miro popup: MIRO MAP (zoomable map) or FLOW (the v5 diagram and node status).
+  function setMiroTab(name) {
+    miroTab = name === "flow" ? "flow" : "map";
+    for (const b of document.querySelectorAll("#miro-tabs [data-mtab]")) {
+      const on = b.dataset.mtab === miroTab;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-selected", String(on));
+    }
+    $("miro-pane-map").hidden = miroTab !== "map";
+    $("miro-pane-flow").hidden = miroTab !== "flow";
+    $("miro-tools").hidden = miroTab !== "map";
+    $("mirotitle").textContent = miroTab === "flow" ? "QUANT SYSTEM FLOW · v5" : "MIRO MAP · QUANT FLOW";
+    $("miro-sub").textContent = miroTab === "flow"
+      ? "live node status · red blinks = error · amber = warning · click a node for its recommendation"
+      : "zoom with buttons · scroll the map";
+    syncActive();
+  }
+  const openMiro = (tab) => { setMiroTab(tab || miroTab); miroModal.hidden = false; miroApply(); $("miroclose").focus(); syncActive(); };
+  const closeMiro = () => { miroModal.hidden = true; (miroTab === "flow" ? $("flowbtn") : $("mirobtn")).focus(); syncActive(); };
+  $("mirobtn").onclick = () => openMiro("map");
+  $("flowbtn").onclick = () => openMiro("flow");
+  for (const b of document.querySelectorAll("#miro-tabs [data-mtab]")) b.addEventListener("click", () => setMiroTab(b.dataset.mtab));
   $("miroclose").onclick = closeMiro;
   $("mirozin").onclick = () => { miroScale = Math.min(3, miroScale + 0.25); miroApply(); };
   $("mirozout").onclick = () => { miroScale = Math.max(0.5, miroScale - 0.25); miroApply(); };
@@ -1730,6 +1742,21 @@
     $("pf-rowsnote").textContent = p.truncated ? "first " + holdings.length + " of " + s.count : (holdings.length ? holdings.length + " shown" : "");
   }
 
+  // Header capital: broker cash + holdings, value in bold. Shows a dash when the broker does not answer.
+  function renderCapital(c) {
+    const el = $("capital");
+    if (!c || c.state !== "ok" || c.capital_inr == null) {
+      el.textContent = "capital —";
+      el.title = c && c.error ? "Broker capital unavailable: " + c.error : "Broker capital not available yet";
+      return;
+    }
+    el.textContent = "capital ";
+    const b = document.createElement("b");
+    b.textContent = "₹" + Number(c.capital_inr).toLocaleString("en-IN", {maximumFractionDigits: 0});
+    el.appendChild(b);
+    el.title = "Broker account capital: available cash ₹" + Number(c.available_cash_inr).toLocaleString("en-IN") + " + holdings value";
+  }
+
   async function loadPortfolio() {
     try {
       const r = await fetch("/api/portfolio", {cache: "no-store"});
@@ -1738,11 +1765,13 @@
       renderPortfolio(pj);
       // OPENALGO button: green only when OpenAlgo answers and the broker read works (dashboard ready).
       $("oabtn").classList.toggle("ready", pj.state === "broker_read");
+      renderCapital(pj.capital);
       $("oabtn").title = pj.state === "broker_read"
         ? "OpenAlgo is ready: broker connected. Opens the OpenAlgo dashboard already signed in (owner only)"
         : "OpenAlgo is not ready yet. Opens the OpenAlgo dashboard signed in (owner only)";
     } catch (e) {
       $("oabtn").classList.remove("ready");
+      renderCapital(null);
       renderPortfolio({state: "error", error: "Dashboard API unreachable (" + e.message + ")", source: "", as_of: null, summary: null, holdings: [], truncated: false});
     }
   }
@@ -1781,7 +1810,6 @@
   function goHome() {
     setAcct(false);
     if (!$("setupmodal").hidden) closeSetup();
-    if (!$("flowmodal").hidden) closeFlow();
     if (!$("miromodal").hidden) $("miroclose").click();
     if (!$("pfmodal").hidden) closePortfolio();
     if (!$("sbmodal").hidden) sbClose();
@@ -2201,8 +2229,8 @@
     $("engstart").classList.toggle("active", engineRunning);
     $("engstart").classList.toggle("running", engineRunning);
     $("killstop").classList.toggle("active", killOn);
-    $("flowbtn").classList.toggle("active", open("flowmodal"));
-    $("mirobtn").classList.toggle("active", open("miromodal"));
+    $("flowbtn").classList.toggle("active", open("miromodal") && miroTab === "flow");
+    $("mirobtn").classList.toggle("active", open("miromodal") && miroTab === "map");
     $("pfbtn").classList.toggle("active", open("pfmodal"));
     $("sbbtn").classList.toggle("active", open("sbmodal"));
     $("setbtn").classList.toggle("active", open("setmodal"));
