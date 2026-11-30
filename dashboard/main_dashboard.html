@@ -45,7 +45,7 @@
   /* OPENALGO button is green when the OpenAlgo dashboard is ready (broker connected) */
   button#oabtn.ready { background: var(--ok); color: #03140d; border-color: var(--ok); font-weight: 700; }
   .ph-flex { display: flex; align-items: center; gap: 6px; }
-  .ph-flex #scr-mode-manual { margin-left: auto; }
+
   /* M and A source switches in the screener header (owner request 2026-11-27): filled when ON */
   button.iconbtn.scr-mode { font-weight: 700; line-height: 1.4; min-width: 24px; }
   button.iconbtn.scr-mode[aria-pressed="true"] { background: var(--cyan); color: #03140d; border-color: var(--cyan); }
@@ -57,6 +57,13 @@
   .manual-chips { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
   .manual-chips .chip button { border: none; background: none; color: inherit; padding: 0 0 0 4px; line-height: 1; }
   .manual-msg { min-height: 14px; font-size: 11px; }
+  /* Screener stocks layout (owner request 2026-11-30): header row, then sections split by lines. */
+  .scr-panel .scr-head { display: flex; align-items: center; gap: 8px; min-height: 28px; margin-bottom: 4px; }
+  .scr-panel .scr-title { color: var(--cyan); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+  .scr-panel .scr-head #scr-note { margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .scr-panel .scr-btns { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  .scr-panel .scr-sec { border-top: 1px solid var(--line); padding: 6px 0; }
+  .scr-panel .scr-sec .manual-msg { margin-top: 4px; }
   /* Screener stocks panel alignment (owner request 2026-11-30): one row height for the header buttons,
      the symbol box and its button, the hint on its own line, and fixed table columns. */
   .scr-panel .ph-flex { align-items: center; min-height: 26px; }
@@ -361,24 +368,39 @@
       </svg>
     </section>
     <section class="panel scr-panel">
-      <div class="ph ph-flex">Screener stocks <span id="scr-note"></span>
-        <button type="button" id="scr-mode-manual" class="iconbtn scr-mode" aria-pressed="false" title="M: manual symbols feed the bot (owner). Both on = both paths; both off = no new symbols; one on = that path only.">M</button>
-        <button type="button" id="scr-mode-auto" class="iconbtn scr-mode" aria-pressed="false" title="A: Screener.in automation feeds the bot (owner). Both on = both paths; both off = no new symbols; one on = that path only.">A</button>
-        <button type="button" id="scr-refresh" class="iconbtn" aria-label="Refresh screener candidates" title="Refresh candidates (owner)">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.34-5.66"/><path d="M4 4v5h5"/></svg>
-        </button></div>
-      <form id="manual-form" class="manual-box" autocomplete="off">
-        <input id="manual-in" maxlength="20" placeholder="Add NSE symbol" aria-label="Manual symbol" list="sym-suggest">
-        <datalist id="sym-suggest"></datalist>
-        <button type="submit" id="manual-add" title="Add a manual symbol (owner). It still passes the quote, circuit and ASM checks.">Add</button>
-        <span id="manual-hint" class="d">manual · checked each refresh</span>
-      </form>
-      <div id="manual-chips" class="manual-chips"></div>
-      <div id="manual-msg" class="manual-msg d"></div>
-      <div class="scroll"><table>
-        <thead><tr><th>Ticker</th><th class="n">Price ₹</th></tr></thead>
-        <tbody id="scr-rows"></tbody>
-      </table></div>
+      <!-- header row: title, status and the M / A / refresh buttons in one line -->
+      <div class="scr-head">
+        <b class="scr-title">Screener stocks</b>
+        <span id="scr-note" class="d"></span>
+        <span class="scr-btns">
+          <button type="button" id="scr-mode-manual" class="iconbtn scr-mode" aria-pressed="false" title="M: manual symbols feed the bot (owner). Both on = both paths; both off = no new symbols; one on = that path only.">M</button>
+          <button type="button" id="scr-mode-auto" class="iconbtn scr-mode" aria-pressed="false" title="A: Screener.in automation feeds the bot (owner). Both on = both paths; both off = no new symbols; one on = that path only.">A</button>
+          <button type="button" id="scr-refresh" class="iconbtn" aria-label="Refresh screener candidates" title="Refresh candidates (owner)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.34-5.66"/><path d="M4 4v5h5"/></svg>
+          </button>
+        </span>
+      </div>
+      <!-- section 1: add a symbol -->
+      <div class="scr-sec">
+        <form id="manual-form" class="manual-box" autocomplete="off">
+          <input id="manual-in" maxlength="20" placeholder="Add NSE symbol" aria-label="Manual symbol" list="sym-suggest">
+          <datalist id="sym-suggest"></datalist>
+          <button type="submit" id="manual-add" title="Add a manual symbol (owner). It still passes the quote, circuit and ASM checks.">Add</button>
+          <span id="manual-hint" class="d">manual · checked each refresh</span>
+        </form>
+      </div>
+      <!-- section 2: manual candidates -->
+      <div class="scr-sec">
+        <div id="manual-chips" class="manual-chips"></div>
+        <div id="manual-msg" class="manual-msg d"></div>
+      </div>
+      <!-- section 3: Screener.in candidates (always at least 3 rows) -->
+      <div class="scr-sec">
+        <div class="scroll"><table>
+          <thead><tr><th>Ticker</th><th class="n">Price ₹</th></tr></thead>
+          <tbody id="scr-rows"></tbody>
+        </table></div>
+      </div>
     </section>
   </div>
     <section class="panel">
@@ -873,12 +895,20 @@
     $("scr-note").textContent = scr.state === "ok" ? rows.length + " of " + scr.count + " selected"
       : scr.state === "hidden" ? "Screener.in hidden (A off)"
       : scr.state === "not_run" ? "not run yet" : scr.state === "empty" ? "none selected" : "unavailable";
-    renderTable($("scr-rows"), rows.map(x => {
+    // Owner request 2026-11-30: always show at least 3 candidate rows, even when empty.
+    const scrTrs = rows.map(x => {
       const tr = document.createElement("tr");
       // Ticker is the broker's own symbol (OpenAlgo), translated on the server. "—" if unknown.
       tr.append(cell((x.symbol || "—") + (x.status === "manual" ? " · manual" : "")), cell(inr(x.price), "n"));
       return tr;
-    }), scr.note || "No screener output yet.", 3);
+    });
+    if (!scrTrs.length) scrTrs.push(emptyRow(2, scr.note || "No screener output yet."));
+    while (scrTrs.length < 3) {
+      const tr = document.createElement("tr");
+      tr.append(cell("\u00a0"), cell("\u00a0", "n"));
+      scrTrs.push(tr);
+    }
+    $("scr-rows").replaceChildren(...scrTrs);
     renderManual(o.manual_symbols || []);
     renderSource(o.screener_source || {});
     renderAnalysisTiles(o);
@@ -1037,6 +1067,7 @@
   // the star and disappears when the cursor leaves it. The hidden text is read on hover, so text the
   // page updates later still shows.
   const TIP_SOURCES = [
+    "#manual-hint",
     "#setupform > p.d", "#setupform span.d:not(#su-daily-inr):not(#su-strat-inr)", "#brokerage-example",
     "#limitform > p.d", "#limitform > div.d",
     "#flowmodal .sheet-b > p",
