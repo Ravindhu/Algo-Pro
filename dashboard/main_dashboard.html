@@ -36,6 +36,14 @@
   button.stop { color: var(--bad); border-color: var(--bad); }
   /* START ENGINE is filled green so it is clear whether it has been pressed (owner request 2026-11-27) */
   button#engstart { background: var(--ok); color: #03140d; border-color: var(--ok); font-weight: 700; }
+  /* while the engine runs, START ENGINE pulses (owner request 2026-11-30; replaces the header chip) */
+  button#engstart.running { animation: enginepulse 1.6s ease-in-out infinite; }
+  @keyframes enginepulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(46,230,166,.6); }
+    50% { box-shadow: 0 0 0 6px rgba(46,230,166,0); }
+  }
+  /* OPENALGO button is green when the OpenAlgo dashboard is ready (broker connected) */
+  button#oabtn.ready { background: var(--ok); color: #03140d; border-color: var(--ok); font-weight: 700; }
   .ph-flex { display: flex; align-items: center; gap: 6px; }
   .ph-flex #scr-mode-manual { margin-left: auto; }
   /* M and A source switches in the screener header (owner request 2026-11-27): filled when ON */
@@ -49,6 +57,17 @@
   .manual-chips { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
   .manual-chips .chip button { border: none; background: none; color: inherit; padding: 0 0 0 4px; line-height: 1; }
   .manual-msg { min-height: 14px; font-size: 11px; }
+  /* Screener stocks panel alignment (owner request 2026-11-30): one row height for the header buttons,
+     the symbol box and its button, the hint on its own line, and fixed table columns. */
+  .scr-panel .ph-flex { align-items: center; min-height: 26px; }
+  .scr-panel .ph-flex #scr-note { margin-right: auto; white-space: nowrap; }
+  .scr-panel button.iconbtn { width: 26px; height: 26px; min-width: 26px; padding: 0; margin-left: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .scr-panel .manual-box { align-items: center; }
+  .scr-panel .manual-box input, .scr-panel .manual-box button { height: 26px; padding: 0 8px; box-sizing: border-box; margin: 0; }
+  .scr-panel .manual-box #manual-hint { flex: 1 1 100%; }
+  .scr-panel table { table-layout: fixed; }
+  .scr-panel th:first-child, .scr-panel td:first-child { width: 62%; }
+  .scr-panel th.n, .scr-panel td.n { width: 38%; text-align: right; }
   /* header buttons: press feedback on every click, and a filled look while the thing they control is on */
   header button { transition: background-color .25s ease, color .25s ease, border-color .25s ease, box-shadow .25s ease, transform .15s ease; }
   header button:active { transform: scale(.96); }
@@ -272,6 +291,10 @@
         <p id="acct-who" class="d"></p>
         <img id="acct-avatar" alt="avatar" width="48" height="48" style="border-radius:50%;vertical-align:middle;display:none">
       </div>
+      <!-- signed in: only a sign-out button here (owner request 2026-11-30) -->
+      <div id="acct-out-wrap" hidden>
+        <button type="button" id="acct-out-top">Sign out</button>
+      </div>
       <!-- signed-out panel: sign in / sign up / forgot -->
       <form id="acctform" autocomplete="off">
         <input id="acct-name" placeholder="Account name" autocomplete="username">
@@ -307,7 +330,6 @@
   <span id="modemsg" class="d"></span>
   <span class="sp"></span>
   <button id="setbtn" type="button" title="Settings: infrastructure, account, schedule, engine">SETTINGS</button>
-  <span id="enginechip" class="chip">engine —</span>
   <button id="flowbtn" type="button">FLOW</button>
   <button id="mirobtn" type="button" title="Miro-style flow map (popup, zoomable)">MIRO MAP</button>
   <button id="pfbtn" type="button" title="Broker holdings popup (read-only)">PORTFOLIO</button>
@@ -374,7 +396,7 @@
     </section>
     <section class="panel">
       <div class="tabs" role="tablist" aria-label="Execution log views">
-        <button type="button" role="tab" class="tab on" id="tab-fills" aria-selected="true" aria-controls="fills-view">Execution log <span class="d">today's broker fills</span></button>
+        <button type="button" role="tab" class="tab on" id="tab-fills" aria-selected="true" aria-controls="fills-view">Execution log</button>
         <button type="button" role="tab" class="tab" id="tab-notify" aria-selected="false" aria-controls="notify-view">Notification <span class="d" id="notify-count"></span></button>
         <button type="button" role="tab" class="tab" id="tab-alert" aria-selected="false" aria-controls="alert-view">Alert <span class="d" id="alert-count"></span></button>
       </div>
@@ -678,9 +700,9 @@
         <button type="button" role="tab" class="tab" data-stab="account" aria-selected="false">Account</button>
         <button type="button" role="tab" class="tab" data-stab="broker" aria-selected="false">Broker</button>
         <button type="button" role="tab" class="tab" data-stab="openalgo" aria-selected="false">OpenAlgo</button>
+        <button type="button" role="tab" class="tab" data-stab="screener" aria-selected="false">Screener</button>
         <button type="button" role="tab" class="tab" data-stab="llm" aria-selected="false">LLM / cloud API</button>
         <button type="button" role="tab" class="tab" data-stab="infra" aria-selected="false">Infrastructure</button>
-        <button type="button" role="tab" class="tab" data-stab="profile" aria-selected="false">Profile</button>
       </div>
       <p id="acct-need" class="d" hidden>Sign in (top right) to change account, profile and credential values.</p>
       <div id="cr-2fa" class="cr-2fa">
@@ -707,6 +729,14 @@
           <button type="button" id="pw-change">Change password</button>
         </details>
         </div>
+        <div id="prof-in" hidden>
+          <h3>Profile picture</h3>
+          <input id="acct-avatar-file" type="file" accept="image/png,image/jpeg">
+          <button type="button" id="acct-avatar-up">Upload picture</button>
+          <p class="d">Profile picture: PNG or JPEG, up to 256 KB.</p>
+          <button type="button" id="acctout">Sign out</button>
+        </div>
+        <button type="button" id="prof-login" hidden>Sign in</button>
       </section>
 
       <section class="sec" data-spanel="broker" hidden>
@@ -717,6 +747,12 @@
       <section class="sec" data-spanel="openalgo" hidden>
         <h2 class="sechead">OpenAlgo</h2>
         <div id="cr-openalgo"></div>
+      </section>
+
+      <section class="sec" data-spanel="screener" hidden>
+        <h2 class="sechead">Screener</h2>
+        <p class="d">Username, password, session cookie and URL for Screener.in. The session cookie is refreshed by the login flow; type a value here only to set it by hand.</p>
+        <div id="cr-screener"></div>
       </section>
 
       <section class="sec" data-spanel="llm" hidden>
@@ -732,14 +768,6 @@
           <div id="fa-detail" class="d"></div>
           <button id="fa-btn" type="button">Full Auto: turn on</button>
         </div>
-        <h2 class="sechead">Screener login</h2>
-        <div id="cr-screener"></div>
-        <h2 class="sechead">Secrets (.env)</h2>
-        <p class="d">Saved on this machine. Values are never shown again. Leave a box empty to keep the saved value.</p>
-        <div id="envform"></div>
-        <button type="button" id="envsave">SAVE SECRETS</button>
-        <span id="envmsg" class="d"></span>
-
         <h3>Scheduler</h3>
         <form id="schedform" autocomplete="off">
           <label>OS <select id="sc-os"><option value="auto">Auto-detect</option><option value="windows">Windows</option><option value="ubuntu">Ubuntu</option></select></label>
@@ -755,17 +783,6 @@
         <p id="eng-state" class="d"></p>
       </section>
 
-      <section class="sec" data-spanel="profile" hidden>
-        <h2 class="sechead">Profile</h2>
-        <div id="prof-in" hidden>
-          <input id="acct-avatar-file" type="file" accept="image/png,image/jpeg">
-        <button type="button" id="acct-avatar-up">Upload picture</button>
-        <p class="d">Profile picture: PNG or JPEG, up to 256 KB.</p>
-        
-          <button type="button" id="acctout">Sign out</button>
-        </div>
-        <button type="button" id="prof-login" hidden>Sign in</button>
-      </section>
     </div>
   </div>
 </div>
@@ -853,6 +870,7 @@
     $("sb-pnlpct").textContent = cap ? pctText(((p.realized_pnl || 0) + (p.unrealized_pnl || 0)) / cap * 100) : "—";
     const scr = o.screener || {}, rows = scr.rows || [];
     $("scr-note").textContent = scr.state === "ok" ? rows.length + " of " + scr.count + " selected"
+      : scr.state === "hidden" ? "Screener.in hidden (A off)"
       : scr.state === "not_run" ? "not run yet" : scr.state === "empty" ? "none selected" : "unavailable";
     renderTable($("scr-rows"), rows.map(x => {
       const tr = document.createElement("tr");
@@ -1679,8 +1697,15 @@
     try {
       const r = await fetch("/api/portfolio", {cache: "no-store"});
       if (!r.ok) throw new Error("HTTP " + r.status);
-      renderPortfolio(await r.json());
+      const pj = await r.json();
+      renderPortfolio(pj);
+      // OPENALGO button: green only when OpenAlgo answers and the broker read works (dashboard ready).
+      $("oabtn").classList.toggle("ready", pj.state === "broker_read");
+      $("oabtn").title = pj.state === "broker_read"
+        ? "OpenAlgo is ready: broker connected. Opens the OpenAlgo dashboard already signed in (owner only)"
+        : "OpenAlgo is not ready yet. Opens the OpenAlgo dashboard signed in (owner only)";
     } catch (e) {
+      $("oabtn").classList.remove("ready");
       renderPortfolio({state: "error", error: "Dashboard API unreachable (" + e.message + ")", source: "", as_of: null, summary: null, holdings: [], truncated: false});
     }
   }
@@ -1710,9 +1735,9 @@
   function setAcct(open) { $("acctbox").hidden = !open; $("profbtn").setAttribute("aria-expanded", String(open)); }
   $("profbtn").onclick = e => {
     e.stopPropagation();
-    if (window._signedIn) { setAcct(false); openSettings("profile"); }
-    else setAcct($("acctbox").hidden);
+    setAcct($("acctbox").hidden);   // the picture only opens this small box (sign in / sign out)
   };
+  $("acct-out-top").onclick = async () => { await jpost("/api/account/logout"); loadAccount(); };
   $("prof-login").onclick = () => { if (!$("setmodal").hidden) closeSettings(); setAcct(true); };
   document.addEventListener("click", e => { if (!$("acctbox").hidden && !$("acctbox").contains(e.target)) setAcct(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") setAcct(false); });
@@ -1774,42 +1799,6 @@
     if (res.status === 503) return "Writes are off: the server could not create its login key.";
     return res.j.error || ("Failed (HTTP " + res.status + ").");
   }
-
-  // ---- Secrets (.env): owner only. The server never returns a value; empty boxes keep the saved value. ----
-  const SECRET_KEYS_HIDDEN = /PASSWORD|TOTP_SECRET|API_KEY/;
-  async function loadEnv() {
-    const res = await jget("/api/env");
-    if (!res.ok) { $("envform").textContent = ""; sMsg("envmsg", describeFail(res), "r"); return; }
-    const form = $("envform");
-    form.textContent = "";
-    for (const key of res.j.editable) {
-      const label = document.createElement("label");
-      label.textContent = key + (res.j.set[key] ? "  (saved)" : "  (not set)");
-      const input = document.createElement("input");
-      input.type = SECRET_KEYS_HIDDEN.test(key) ? "password" : "text";
-      input.id = "env-" + key;
-      input.autocomplete = "off";
-      input.placeholder = res.j.set[key] ? "saved: leave empty to keep" : "enter value";
-      label.appendChild(input);
-      form.appendChild(label);
-    }
-  }
-  $("envsave").onclick = async () => {
-    const values = {};
-    for (const input of document.querySelectorAll("#envform input")) {
-      values[input.id.slice(4)] = input.value;
-    }
-    sMsg("envmsg", "Saving…", "d");
-    const res = await jpost("/api/env", {values});
-    // Clear every box straight away, so no typed secret stays on the page.
-    document.querySelectorAll("#envform input").forEach(i => { i.value = ""; });
-    if (res.ok) {
-      sMsg("envmsg", res.j.saved.length ? "Saved: " + res.j.saved.join(", ") : "Nothing new to save.", "g");
-      loadEnv();
-    } else {
-      sMsg("envmsg", describeFail(res), "r");
-    }
-  };
 
   async function loadInfra() {
     const res = await jget("/api/infrastructure");
@@ -1970,8 +1959,6 @@
     const running = !!res.j.running;
     engineRunning = running;
     $("eng-state").textContent = running ? "Engine: running (pid " + res.j.pid + ")" : "Engine: stopped";
-    $("enginechip").textContent = "engine " + (running ? "running" : "stopped");
-    $("enginechip").className = "chip " + (running ? "g" : "");
   }
   // Engine mode for START ENGINE. Read at boot from /api/engine, which reads config/bot.yaml
   // (mode + live_enabled must BOTH agree). Live does NOT bypass anything: OpenAlgo's analyzer
@@ -2008,6 +1995,7 @@
     $("acct-in").hidden = !who;
     $("prof-in").hidden = !who;
     $("prof-login").hidden = !!who;
+    $("acct-out-wrap").hidden = !who;
     $("acct-need").hidden = !!who;
     const img = $("acct-avatar");
     if (who && avatarUrl) { img.src = avatarUrl; img.style.display = "inline"; }
@@ -2016,6 +2004,12 @@
     if (who && avatarUrl) { pimg.src = avatarUrl; pimg.hidden = false; pinit.hidden = true; }
     else { pimg.hidden = true; pinit.hidden = false; }
     $("totp-remove").hidden = !res.j.totp_enabled;
+    // Owner QR (owner request 2026-11-30): once 2FA is enrolled, the owner sees the QR on every visit
+    // to Account, so the Google Authenticator app can be set up later. Owner only.
+    const showQr = !!who && res.j.role === "owner" && !!res.j.totp_enabled;
+    $("totp-qr").hidden = !showQr;
+    if (showQr) $("totp-qr").src = "/api/account/totp/qr?ts=" + Date.now();
+    else $("totp-qr").removeAttribute("src");
     if (res.j.login_enabled === false) sMsg("acct-msg", "Account login is off: set DASHBOARD_SESSION_SECRET on the server.", "r");
     else sMsg("acct-msg", "");
   }
@@ -2101,7 +2095,7 @@
     if (res.ok) {
       $("totp-qr").src = "/api/account/totp/qr?ts=" + Date.now();
       $("totp-qr").hidden = false;
-      sMsg("acct-msg", "Key created - scan the QR with Google Authenticator NOW (shown once per enrolment).", "g");
+      sMsg("acct-msg", "Key created. Scan the QR with Google Authenticator; it stays here for the owner.", "g");
       $("totp-remove").hidden = false;
     } else sMsg("acct-msg", res.j.error || "Failed.", "r");
   };
@@ -2118,14 +2112,14 @@
       b.setAttribute("aria-selected", on ? "true" : "false");
     }
     for (const sec of document.querySelectorAll("[data-spanel]")) sec.hidden = sec.dataset.spanel !== name;
-    $("cr-2fa").hidden = name === "account" || name === "profile";
+    $("cr-2fa").hidden = name === "account";
   }
   document.querySelectorAll("#settabs [data-stab]").forEach(b => b.addEventListener("click", () => setSettingsTab(b.dataset.stab)));
   function openSettings(tab) {
     $("setmodal").hidden = false;
     setSettingsTab(tab || "infra");
     $("setclose").focus();
-    loadInfra(); loadEnv(); loadSchedule(); loadEngine(); loadAccount();
+    loadInfra(); loadSchedule(); loadEngine(); loadAccount();
   }
   function closeSettings() { $("setmodal").hidden = true; $("setbtn").focus(); }
   $("setbtn").onclick = openSettings;
@@ -2141,6 +2135,7 @@
   function syncActive() {
     const open = id => !$(id).hidden;
     $("engstart").classList.toggle("active", engineRunning);
+    $("engstart").classList.toggle("running", engineRunning);
     $("killstop").classList.toggle("active", killOn);
     $("flowbtn").classList.toggle("active", open("flowmodal"));
     $("mirobtn").classList.toggle("active", open("miromodal"));

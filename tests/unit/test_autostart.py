@@ -167,3 +167,15 @@ def test_handoff_route_is_owner_only_and_never_logs_cookie():
     # the cookie value must not reach the audit row or a JSON body
     assert "value" not in body.split("AuditLog(")[1].split(")")[0]
     assert '"error": reason' in body  # failure path returns no cookie
+
+
+def test_handoff_runs_broker_leg_before_handing_over_the_cookie():
+    # Owner request 2026-11-30: the OpenAlgo button must open a dashboard already connected to the
+    # broker, so the broker TOTP leg runs too, and no cookie is handed over unless both legs passed.
+    text = (ROOT / "dashboard" / "app.py").read_text(encoding="utf-8")
+    start = text.index('@app.post("/api/openalgo/open")')
+    body = text[start:text.index('@app.post("/api/engine/start")')]
+    assert "auth.login_openalgo(result)" in body
+    assert "auth.login_broker(result)" in body
+    assert "auth.preflight()" in body
+    assert "return result, None" in body  # a failed leg gives no cookie

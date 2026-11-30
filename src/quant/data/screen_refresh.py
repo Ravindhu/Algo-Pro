@@ -214,7 +214,9 @@ def make_screen_refresher(reader, api_key: str, *, source, target,
         else:
             use_manual, use_screener = source_mode.effective(source_mode.read(mode_path))
         scrape_note = None
-        if use_screener and scrape is not None and _stale(now):
+        # Owner request 2026-11-30: the saved screen is kept fresh even when A is off (the panel hides
+        # it). The bot still takes NO Screener.in name while A is off: `candidates` below stays gated.
+        if scrape is not None and _stale(now):
             try:
                 scrape_note = scrape()
             except Exception as exc:  # noqa: BLE001 - a scrape problem must not stop the bot

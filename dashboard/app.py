@@ -200,6 +200,7 @@ def load_state(paths: Dict[str, Path], last_prices: Optional[Dict[str, float]] =
     source_state = source_mode.read(paths.get("source_mode", SOURCE_MODE_PATH))
     use_manual, use_screener = source_mode.effective(source_state)
     overview["screener_source"] = {**source_state, "use_manual": use_manual, "use_screener": use_screener}
+    overview["screener"] = home_view.hide_screener_names(overview["screener"], use_screener)  # A off: manual only
     from quant.core import full_auto_steps  # Full Auto status (read-only; 2026-11-27)
     overview["full_auto"] = full_auto_steps.status(paths.get("full_auto_state", DEFAULT_PATHS["full_auto_state"]),
                                                    paths.get("live_kill", DEFAULT_PATHS["live_kill"]))
@@ -910,13 +911,21 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         actor = (signed_in(request) or "")[:32]
 
         def _login():
+            # Both legs, like the scheduled login: OpenAlgo (password + its 2FA), then the broker
+            # TOTP so the OpenAlgo dashboard opens already connected (owner request 2026-11-30).
             auth = BrokerAuth(OPENALGO_BASE_URL)
             result = AuthResult()
             try:
-                auth.login_openalgo(result)
+                result = auth.preflight()
+                if result.ok:
+                    result = auth.login_openalgo(result)
+                if result.ok:
+                    result = auth.login_broker(result)
             except Exception as exc:  # never show the exception text: it may carry a URL or detail
                 result.ok = False
                 result.reason = f"OpenAlgo login error ({type(exc).__name__})"
+            if not result.ok:
+                return result, None  # no cookie is handed over unless both legs passed
             return result, openalgo_handoff_cookie(auth.session.jar)
 
         result, value = await run_in_threadpool(_login)
