@@ -169,6 +169,8 @@
   #setmodal label { display: inline-flex; gap: 4px; align-items: center; margin-right: 12px; }
   /* settings popup: always dark, even if the browser asks for light */
   #setmodal { color-scheme: dark; color: var(--txt); }
+  /* Settings popup: narrower window (owner request 2026-11-30) */
+  #setmodal .sheet { width: min(640px, 94vw); }
   #setmodal input[type=time], #setmodal select { background: #050b14; color: var(--txt); border: 1px solid var(--line); border-radius: 3px; padding: 3px 6px; font: inherit; color-scheme: dark; }
   #setmodal select option { background: #050b14; color: var(--txt); }
   #setmodal button { background: #0a1420; }
