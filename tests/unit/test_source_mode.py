@@ -103,14 +103,14 @@ def test_both_off_uses_no_source(tmp_path, monkeypatch):
     out = _run(tmp_path, monkeypatch, {"manual": False, "automation": False},
                scrape=lambda: calls.append(1) or {"ok": True})
     assert "symbols" not in out   # nothing written: the bot gets no new symbols
-    assert calls == []            # and the Screener.in scrape does not run
+    assert calls == [1]           # the saved screen is still received (owner 2026-11-30)
 
 
-def test_manual_only_does_not_scrape(tmp_path, monkeypatch):
+def test_manual_only_still_receives_screen(tmp_path, monkeypatch):
     calls = []
     _run(tmp_path, monkeypatch, {"manual": True, "automation": False},
          scrape=lambda: calls.append(1) or {"ok": True})
-    assert calls == []
+    assert calls == [1]  # A off hides the names on the panel only; the screen is still kept fresh
 
 
 def test_rows_tagged_by_source_and_manual_listed_first(tmp_path):

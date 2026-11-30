@@ -853,6 +853,7 @@
     $("sb-pnlpct").textContent = cap ? pctText(((p.realized_pnl || 0) + (p.unrealized_pnl || 0)) / cap * 100) : "—";
     const scr = o.screener || {}, rows = scr.rows || [];
     $("scr-note").textContent = scr.state === "ok" ? rows.length + " of " + scr.count + " selected"
+      : scr.state === "hidden" ? "Screener.in hidden (A off)"
       : scr.state === "not_run" ? "not run yet" : scr.state === "empty" ? "none selected" : "unavailable";
     renderTable($("scr-rows"), rows.map(x => {
       const tr = document.createElement("tr");
