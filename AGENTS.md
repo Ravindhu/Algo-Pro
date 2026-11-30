@@ -954,3 +954,40 @@ When generating or refactoring code for my trading bot and Dash dashboard, the s
 
 - **No System or Profile Edits:** Never modify system environment variables, PowerShell profiles, git global config (`git config --global`), Windows Registry, or background services.
 
+
+---
+
+## Dashboard Settings, Sign-in and 2FA (state as of 2026-11-30)
+
+Plain English for any agent working on the dashboard. This section describes what is on master now.
+
+### Settings popup tabs
+- Tabs: **Account, Broker, OpenAlgo, Screener, LLM / cloud API, Infrastructure**. There is no Profile tab.
+- **Account:** owner 2FA (Create TOTP key, QR, Remove TOTP), password change, profile picture upload, Sign out.
+- **Broker / OpenAlgo / Screener / LLM:** one credential group each. Each field saves into `.env` when left. Every save needs the 6-digit 2FA code from the single 2FA box at the top of Settings.
+- **Infrastructure:** status list, Full Auto, Scheduler, Engine. The old "Secrets (.env)" block and the Screener login block were removed (duplicates of the strip tabs).
+
+### Top-right profile picture
+- Opens only the small account box, never Settings.
+- Signed out: sign-in form (username, password, and the 6-digit code field when 2FA is enrolled).
+- Signed in: a Sign out button only.
+
+### Sign-in and 2FA
+- The 6-digit code is asked for only when the owner has enrolled 2FA (`totp_secret` in `users.json`). Until then, sign-in is username and password only.
+- The QR is served by the owner-only route `/api/account/totp/qr`. It needs the `segno` package (pinned in `requirements.txt`). Without `segno` installed the QR image is blank.
+- Once enrolled, the owner sees the QR in Settings → Account on every visit (owner decision 2026-11-30). The QR holds the secret: anyone with an owner session can read it.
+- **Lock-out risk:** if the owner loses the phone entry, there is no in-app recovery. Recovery is a manual step on the machine (remove `totp_secret` for the owner in `users.json`, sign in with password, re-enrol).
+- **Open decisions (not built):** (1) recovery codes shown once at enrolment; (2) a reset token printed on the server console, like the forgot-password flow. Do not build a sign-in path that clears 2FA without one of these.
+- A per-tab 2FA unlock was tried and reverted on 2026-11-30. Keep one 2FA code per save.
+
+### OpenAlgo and broker
+- The OPENALGO header button runs the full login before it opens the OpenAlgo dashboard: preflight, OpenAlgo login (with its 2FA), then the broker TOTP leg. It hands over the session cookie only if every leg passes.
+- The OPENALGO button turns green when the portfolio read through OpenAlgo reports `broker_read` (OpenAlgo answers and the broker is connected).
+
+### Header and Screener panel
+- The "engine running / stopped" chip is removed. START ENGINE pulses while the engine runs.
+- Screener stocks panel: with **A off**, only manual (M) symbols show; Screener.in names are hidden. The saved screen is still scraped and kept fresh. The bot takes no Screener.in name while A is off.
+- Execution log tab title is just "Execution log".
+
+### Process reminders
+- Each UI change: a branch from master, a draft PR, unit suite run (`PYTHONPATH=src:. python3 -m pytest -q tests/unit`), and an inline-script syntax check. Merge only when the owner asks.
