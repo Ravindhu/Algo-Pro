@@ -695,6 +695,13 @@
   <div class="sheet">
     <div class="sheet-h">
       <div><b id="settitle">Settings</b></div>
+      <div id="cr-2fa" class="cr-2fa" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <label id="cr-label" for="cr-totp" class="d">2FA code (required for every save below). Each field saves into .env when you leave it. Only the first 4 characters are shown.</label>
+        <input id="cr-totp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit 2FA code">
+        <span id="cr-timer" class="d" style="margin-left:8px"></span>
+        <button type="button" id="cr-show" hidden>Enter 2FA code</button>
+        <span id="cr-msg" class="d"></span>
+      </div>
       <button type="button" id="setclose">Close ×</button>
     </div>
     <div class="sheet-b">
@@ -707,12 +714,6 @@
         <button type="button" role="tab" class="tab" data-stab="infra" aria-selected="false">Infrastructure</button>
       </div>
       <p id="acct-need" class="d" hidden>Sign in (top right) to change account, profile and credential values.</p>
-      <div id="cr-2fa" class="cr-2fa">
-        <label for="cr-totp" class="d">2FA code (required for every save below). Each field saves into .env when you leave it. Only the first 4 characters are shown.</label>
-        <input id="cr-totp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit 2FA code">
-        <span id="cr-msg" class="d"></span>
-      </div>
-
       <section class="sec" data-spanel="account" hidden>
         <h2 class="sechead">Account</h2>
         <div id="acct-in" hidden>
@@ -2117,6 +2118,33 @@
     $("cr-2fa").hidden = name === "account";
   }
   document.querySelectorAll("#settabs [data-stab]").forEach(b => b.addEventListener("click", () => setSettingsTab(b.dataset.stab)));
+
+  // 2FA code box timer (owner request 2026-11-30): the code is valid for 1 minute after you start
+  // typing it. Then the code is cleared and the box is hidden until "Enter 2FA code" is pressed.
+  const CR_CODE_SECONDS = 60;
+  let crCodeTimer = null;
+  function crCodeStart() {
+    if (crCodeTimer) return;
+    const end = Date.now() + CR_CODE_SECONDS * 1000;
+    crCodeTimer = setInterval(() => {
+      const left = Math.ceil((end - Date.now()) / 1000);
+      if (left <= 0) { crCodeExpire(); return; }
+      $("cr-timer").textContent = "Code clears in 0:" + String(left).padStart(2, "0");
+    }, 250);
+  }
+  function crCodeExpire() {
+    clearInterval(crCodeTimer); crCodeTimer = null;
+    $("cr-totp").value = "";
+    $("cr-totp").hidden = true; $("cr-label").hidden = true;
+    $("cr-timer").textContent = "2FA code cleared after 1 minute.";
+    $("cr-show").hidden = false;
+  }
+  $("cr-totp").addEventListener("input", crCodeStart);
+  $("cr-show").onclick = () => {
+    $("cr-totp").hidden = false; $("cr-label").hidden = false;
+    $("cr-show").hidden = true; $("cr-timer").textContent = "";
+    $("cr-totp").focus();
+  };
   function openSettings(tab) {
     $("setmodal").hidden = false;
     setSettingsTab(tab || "infra");
