@@ -5,11 +5,16 @@ Read this file first. You do not need to read the whole repo to start the system
 ## 0. Safety gates (check before any start)
 
 1. **Mode.** Open `config/bot.yaml`. Check the `mode:` line. The start is paper unless the owner has said live.
-   - On master today, `mode: live` and `live_enabled: true`. Do not change it yourself. Ask the owner first.
+   - On master today, `mode: paper` and `live_enabled: false` (set 2026-11-27 until the live blockers are fixed). Do not change it yourself. Ask the owner first.
 2. **Secrets.** The OpenAlgo `.env` lives in `_restored\.env` at the repo root. Never generate a new one. Never commit it. If OpenAlgo refuses to boot with a secret or database error, stop and ask the owner. Do not rotate keys.
 3. **Engine.** The platform starts without any trading. The trading engine starts only with `--engine`, and only after the owner confirms.
 
 ## 1. Start (Windows, from the repo root)
+
+First-time Python setup (new PC or fresh clone):
+- Check that `.venv\Scripts\python.exe` exists. If it does not, run `install.bat` from the repo root. It creates `.venv` and installs `requirements.txt`. Wait for it to finish with no errors.
+- Do not use plain `python`. On many Windows PCs it is the Microsoft Store stub, which cannot run the project. Always use `.venv\Scripts\python.exe`.
+- Quick check: `.venv\Scripts\python.exe -c "import openalgo, fastapi; print('ok')"`. If it fails, the install did not finish. Run `install.bat` again.
 
 Before the first start on any PC, run the setup once (safe to run again):
 ```
@@ -61,7 +66,7 @@ Screener.in login: `SCREENER_USERNAME`, `SCREENER_PASSWORD` and `URL_SCREENER_DO
 
 | Symptom | Action |
 |---|---|
-| "address already in use" on 5000, 8050 or 8765 | Run `--stop`, then start again. Use `--force` only if the owner agrees. |
+| "address already in use" on 5000, 8050 or 8765 | Run `--stop`, then start again. Without `--force`, the script asks before it stops any process on a port. Use `--force` only if the owner agrees, because it stops the port holder without asking. |
 | OpenAlgo refuses to boot, secret or database error | Stop. Report the exact message to the owner. |
 | Broker session invalid | Do not log in for the owner. The owner signs in at `/broker`. |
 | Screener panel empty, or every name dropped | Check the analyzer switch in OpenAlgo. Read `data\screened\latest.json`: each dropped row records its reason. Do not change the ASM rule. Ask the owner. |
