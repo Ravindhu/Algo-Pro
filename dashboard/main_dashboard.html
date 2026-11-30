@@ -49,6 +49,17 @@
   .manual-chips { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
   .manual-chips .chip button { border: none; background: none; color: inherit; padding: 0 0 0 4px; line-height: 1; }
   .manual-msg { min-height: 14px; font-size: 11px; }
+  /* Screener stocks panel alignment (owner request 2026-11-30): one row height for the header buttons,
+     the symbol box and its button, the hint on its own line, and fixed table columns. */
+  .scr-panel .ph-flex { align-items: center; min-height: 26px; }
+  .scr-panel .ph-flex #scr-note { margin-right: auto; white-space: nowrap; }
+  .scr-panel button.iconbtn { width: 26px; height: 26px; min-width: 26px; padding: 0; margin-left: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .scr-panel .manual-box { align-items: center; }
+  .scr-panel .manual-box input, .scr-panel .manual-box button { height: 26px; padding: 0 8px; box-sizing: border-box; margin: 0; }
+  .scr-panel .manual-box #manual-hint { flex: 1 1 100%; }
+  .scr-panel table { table-layout: fixed; }
+  .scr-panel th:first-child, .scr-panel td:first-child { width: 62%; }
+  .scr-panel th.n, .scr-panel td.n { width: 38%; text-align: right; }
   /* header buttons: press feedback on every click, and a filled look while the thing they control is on */
   header button { transition: background-color .25s ease, color .25s ease, border-color .25s ease, box-shadow .25s ease, transform .15s ease; }
   header button:active { transform: scale(.96); }
@@ -374,7 +385,7 @@
     </section>
     <section class="panel">
       <div class="tabs" role="tablist" aria-label="Execution log views">
-        <button type="button" role="tab" class="tab on" id="tab-fills" aria-selected="true" aria-controls="fills-view">Execution log <span class="d">today's broker fills</span></button>
+        <button type="button" role="tab" class="tab on" id="tab-fills" aria-selected="true" aria-controls="fills-view">Execution log</button>
         <button type="button" role="tab" class="tab" id="tab-notify" aria-selected="false" aria-controls="notify-view">Notification <span class="d" id="notify-count"></span></button>
         <button type="button" role="tab" class="tab" id="tab-alert" aria-selected="false" aria-controls="alert-view">Alert <span class="d" id="alert-count"></span></button>
       </div>
