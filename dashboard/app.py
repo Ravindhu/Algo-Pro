@@ -911,13 +911,21 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         actor = (signed_in(request) or "")[:32]
 
         def _login():
+            # Both legs, like the scheduled login: OpenAlgo (password + its 2FA), then the broker
+            # TOTP so the OpenAlgo dashboard opens already connected (owner request 2026-11-30).
             auth = BrokerAuth(OPENALGO_BASE_URL)
             result = AuthResult()
             try:
-                auth.login_openalgo(result)
+                result = auth.preflight()
+                if result.ok:
+                    result = auth.login_openalgo(result)
+                if result.ok:
+                    result = auth.login_broker(result)
             except Exception as exc:  # never show the exception text: it may carry a URL or detail
                 result.ok = False
                 result.reason = f"OpenAlgo login error ({type(exc).__name__})"
+            if not result.ok:
+                return result, None  # no cookie is handed over unless both legs passed
             return result, openalgo_handoff_cookie(auth.session.jar)
 
         result, value = await run_in_threadpool(_login)
