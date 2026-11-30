@@ -2004,6 +2004,12 @@
     if (who && avatarUrl) { pimg.src = avatarUrl; pimg.hidden = false; pinit.hidden = true; }
     else { pimg.hidden = true; pinit.hidden = false; }
     $("totp-remove").hidden = !res.j.totp_enabled;
+    // Owner QR (owner request 2026-11-30): once 2FA is enrolled, the owner sees the QR on every visit
+    // to Account, so the Google Authenticator app can be set up later. Owner only.
+    const showQr = !!who && res.j.role === "owner" && !!res.j.totp_enabled;
+    $("totp-qr").hidden = !showQr;
+    if (showQr) $("totp-qr").src = "/api/account/totp/qr?ts=" + Date.now();
+    else $("totp-qr").removeAttribute("src");
     if (res.j.login_enabled === false) sMsg("acct-msg", "Account login is off: set DASHBOARD_SESSION_SECRET on the server.", "r");
     else sMsg("acct-msg", "");
   }
@@ -2089,7 +2095,7 @@
     if (res.ok) {
       $("totp-qr").src = "/api/account/totp/qr?ts=" + Date.now();
       $("totp-qr").hidden = false;
-      sMsg("acct-msg", "Key created - scan the QR with Google Authenticator NOW (shown once per enrolment).", "g");
+      sMsg("acct-msg", "Key created. Scan the QR with Google Authenticator; it stays here for the owner.", "g");
       $("totp-remove").hidden = false;
     } else sMsg("acct-msg", res.j.error || "Failed.", "r");
   };
