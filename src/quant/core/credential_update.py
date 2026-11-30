@@ -73,6 +73,56 @@ ALLOWED: Dict[str, Path] = {f["name"]: f["file"] for g in GROUPS for f in g["fie
 _FIELD_BY_NAME: Dict[str, dict] = {f["name"]: f for g in GROUPS for f in g["fields"]}
 
 
+#: One 2FA code unlocks a whole strip tab for this many seconds (owner request 2026-11-30).
+UNLOCK_SECONDS = 600
+_UNLOCKS: Dict[Tuple[str, str], float] = {}  # (owner, group id) -> monotonic deadline
+_GROUP_BY_NAME: Dict[str, str] = {f["name"]: g["id"] for g in GROUPS for f in g["fields"]}
+
+
+def unlock(owner: str, group_id: str, code: str, *, users_path=accounts.DEFAULT_USERS,
+           now: Optional[float] = None) -> Tuple[bool, str]:
+    """Check the owner's 2FA code once and unlock one strip tab for UNLOCK_SECONDS. (ok, reason)."""
+    if group_id not in {g["id"] for g in GROUPS}:
+        return False, "that tab has no credentials"
+    if not owner_totp_ok(owner, code, users_path):
+        return False, "2FA code is missing or wrong (2FA must be enrolled)"
+    import time as _time
+    _UNLOCKS[(owner, group_id)] = (now if now is not None else _time.monotonic()) + UNLOCK_SECONDS
+    return True, f"tab unlocked for {UNLOCK_SECONDS // 60} minutes"
+
+
+def unlocked_groups(owner: str, now: Optional[float] = None) -> Dict[str, int]:
+    """{group id: seconds left} for this owner's unlocked tabs."""
+    import time as _time
+    current = now if now is not None else _time.monotonic()
+    out = {}
+    for (who, gid), deadline in list(_UNLOCKS.items()):
+        if who != owner or deadline <= current:
+            _UNLOCKS.pop((who, gid), None)
+            continue
+        out[gid] = int(deadline - current)
+    return out
+
+
+def is_unlocked(owner: str, name: str, now: Optional[float] = None) -> bool:
+    """True when this owner unlocked the strip tab that holds ``name``."""
+    gid = _GROUP_BY_NAME.get(name)
+    return bool(gid) and gid in unlocked_groups(owner, now)
+
+
+def lock_owner(owner: str) -> None:
+    """Forget every unlock for this owner (called at sign-out)."""
+    for key in [k for k in _UNLOCKS if k[0] == owner]:
+        _UNLOCKS.pop(key, None)
+
+
+def _allowed_without_code(owner: str, name: str, code: str, users_path) -> bool:
+    """A typed code is checked every time; with no code, an unlocked tab is enough."""
+    if code:
+        return owner_totp_ok(owner, code, users_path)
+    return is_unlocked(owner, name)
+
+
 def owner_totp_ok(owner: str, code: str, users_path=accounts.DEFAULT_USERS) -> bool:
     """True only when the owner has a 2FA secret enrolled AND the code is correct now."""
     record = accounts._read(Path(users_path)).get(owner) or {}
@@ -124,8 +174,8 @@ def clear(name: str, *, owner: str, totp_code: str,
     targets = files if files is not None else ALLOWED
     if name not in targets:
         return False, "that credential cannot be changed from the dashboard"
-    if not owner_totp_ok(owner, totp_code, users_path):
-        return False, "2FA code is missing or wrong (2FA must be enrolled)"
+    if not _allowed_without_code(owner, name, totp_code, users_path):
+        return False, "unlock this tab with your 2FA code first"
     target = Path(targets[name])
     try:
         removed = False
@@ -150,8 +200,8 @@ def update(name: str, value: str, *, owner: str, totp_code: str,
     targets = files if files is not None else ALLOWED
     if name not in targets:
         return False, "that credential cannot be changed from the dashboard"
-    if not owner_totp_ok(owner, totp_code, users_path):
-        return False, "2FA code is missing or wrong (2FA must be enrolled)"
+    if not _allowed_without_code(owner, name, totp_code, users_path):
+        return False, "unlock this tab with your 2FA code first"
     text = str(value or "")
     if not text.strip() or len(text) > MAX_VALUE or "\n" in text or "\r" in text or "\x00" in text:
         return False, "value is empty, too long or has a line break"

@@ -779,6 +779,8 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         name = signed_in(request)
         if name:
             accounts.revoke_sessions(name, paths["users"])  # a copied cookie stops working at once
+            from quant.core import credential_update
+            credential_update.lock_owner(name)  # sign-out locks every strip tab
         response = JSONResponse({"signed_in": None})
         response.delete_cookie(SESSION_COOKIE)
         return response
@@ -861,7 +863,26 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         if denied is not None:
             return denied
         from quant.core import credential_update
-        return JSONResponse({"credentials": credential_update.status()})
+        owner = signed_in(request) or ""
+        return JSONResponse({"credentials": credential_update.status(),
+                             "unlocked": credential_update.unlocked_groups(owner)})
+
+    @app.post("/api/credentials/unlock")
+    async def credentials_unlock(request: Request):
+        """Owner only: one 2FA code unlocks one strip tab for 10 minutes (owner request 2026-11-30)."""
+        denied = owner_denied(request)
+        if denied is not None:
+            return denied
+        body = await _json_body(request)
+        group, code = body.get("group"), body.get("totp_code")
+        if not isinstance(group, str) or not isinstance(code, str):
+            return JSONResponse({"error": "group and totp_code are required"}, status_code=422)
+        from quant.core import credential_update
+        owner = signed_in(request) or ""
+        ok, reason = credential_update.unlock(owner, group, code, users_path=paths["users"])
+        AuditLog(paths["audit"]).append("credential_unlock", {"group": group[:20], "ok": ok,
+                                                              "reason": reason[:200], "actor": owner[:32]})
+        return JSONResponse({"ok": ok, "reason": reason}, status_code=200 if ok else 422)
 
     @app.post("/api/credentials")
     async def credentials_update(request: Request):
@@ -871,10 +892,11 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         if denied is not None:
             return denied
         body = await _json_body(request)
-        name, value, code = body.get("name"), body.get("value"), body.get("totp_code")
+        name, value, code = body.get("name"), body.get("value"), body.get("totp_code") or ""
         clearing = body.get("clear") is True  # {"clear": true} removes the saved value
+        # totp_code may be empty when the strip tab is unlocked (one code per tab, 2026-11-30)
         if not isinstance(name, str) or not isinstance(code, str) or (not clearing and not isinstance(value, str)):
-            return JSONResponse({"error": "name, value and totp_code are required"}, status_code=422)
+            return JSONResponse({"error": "name and value are required"}, status_code=422)
         from quant.core import credential_update
         owner = signed_in(request) or ""
         if clearing:
