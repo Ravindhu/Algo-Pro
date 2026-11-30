@@ -85,16 +85,23 @@ def test_every_flag_label_exists_in_the_v5_svg():
     assert not missing, missing
 
 
-def test_overview_api_carries_flow_map(tmp_path):
+def test_overview_api_carries_flow_map(tmp_path, monkeypatch):
     pytest.importorskip("fastapi")
     testclient = pytest.importorskip("fastapi.testclient")
     sys.path.insert(0, str(ROOT / "dashboard"))
+    import app as appmod
     from app import create_app
+
+    # Deterministic feed state. Without this the test reads the real FeedProbeCache,
+    # which does a live quote call and reports "connected" whenever the OpenAlgo
+    # stack runs, so "Broker feeds" would be absent and the assert would KeyError.
+    monkeypatch.setattr(appmod.FEED_PROBE, "get",
+                        lambda: {"status": "not connected", "note": "test"})
 
     paths = {"ledger": tmp_path / "l.jsonl", "audit": tmp_path / "a.jsonl", "kill": tmp_path / "k.json",
              "limits": tmp_path / "none.yaml", "settings": tmp_path / "none.yaml"}
     body = testclient.TestClient(create_app(paths)).get("/api/overview").json()
-    # the feed is never connected yet, so these two are always amber
+    # the feed is reported disconnected here, so these two are amber
     assert body["flow"]["Broker feeds"]["status"] == "warn"
     assert body["flow"]["Feed health monitor"]["status"] == "warn"
 
