@@ -149,12 +149,17 @@ def _ticker_for(symbol: str, lookup: Callable[[str], Optional[str]]) -> str:
 
 
 def _price(row: Dict[str, Any]) -> Optional[float]:
-    """Current price from the screener's own metrics (CMP), rounded; None when absent."""
+    """Current price, rounded; None when absent.
+
+    Owner 2026-11-30: the broker price saved with the candidate (last traded, else previous close)
+    comes first, so the panel shows a real price after market hours too. The Screener.in CMP is the fallback.
+    """
     metrics = row.get("metrics") if isinstance(row.get("metrics"), dict) else {}
-    value = metrics.get("current_price", row.get("current_price"))
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        return None
-    return round(float(value), 2)
+    for value in (row.get("price"), metrics.get("current_price", row.get("current_price"))):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            continue
+        return round(float(value), 2)
+    return None
 
 
 def _pct(value: Any) -> Optional[float]:

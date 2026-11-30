@@ -29,6 +29,38 @@ def _num(value) -> Optional[float]:
     return float(value) if math.isfinite(value) else None
 
 
+def capital_block(funds_reply) -> Dict:
+    """Broker capital as OpenAlgo's funds total: availablecash + collateral.
+
+    OpenAlgo's funds docs define total margin as availablecash plus collateral (collateral is the
+    margin from pledged holdings; 0 when the broker gives none). Never guessed: a missing cash
+    figure gives state "unavailable" with the reason.
+    """
+    if not isinstance(funds_reply, dict) or funds_reply.get("status") != "success" or not isinstance(funds_reply.get("data"), dict):
+        message = funds_reply.get("message") if isinstance(funds_reply, dict) else None
+        return {"state": "unavailable", "capital_inr": None, "available_cash_inr": None,
+                "collateral_inr": None, "error": str(message or "OpenAlgo gave no funds")}
+    data = funds_reply["data"]
+    cash = _num(_to_float(data.get("availablecash")))
+    if cash is None:
+        return {"state": "unavailable", "capital_inr": None, "available_cash_inr": None,
+                "collateral_inr": None, "error": "availablecash missing"}
+    collateral = _num(_to_float(data.get("collateral")))
+    collateral = 0.0 if collateral is None else collateral
+    return {"state": "ok", "capital_inr": round(cash + collateral, 2),
+            "available_cash_inr": round(cash, 2), "collateral_inr": round(collateral, 2), "error": None}
+
+
+def _to_float(value):
+    """Broker text numbers (\"1,234.50\") become floats; anything else is None."""
+    if isinstance(value, str):
+        try:
+            return float(value.replace(",", "").strip())
+        except ValueError:
+            return None
+    return value
+
+
 def _state(state: str, as_of: str, error: Optional[str]) -> Dict:
     """Empty portfolio with a state and reason. Used for every non-success case."""
     return {"state": state, "source": SOURCE, "as_of": as_of, "error": error,

@@ -38,7 +38,7 @@ from quant.monitor.ledger import Ledger  # noqa: E402
 from quant.reporting.dashboard_data import build_overview  # noqa: E402
 from quant.reporting.flow_status import node_statuses  # noqa: E402
 from quant.core.setup_store import apply_setup_updates, load_mtf_borrowed, read_setup  # noqa: E402
-from quant.reporting.portfolio_view import apply_margin  # noqa: E402
+from quant.reporting.portfolio_view import apply_margin, capital_block  # noqa: E402
 from quant.execution.mstock_funds import read_mtf  # noqa: E402
 from quant.core.setup_store import BUDGET_OWNED_LIMITS, SETUP_LIMIT_KEYS  # noqa: E402
 from quant.core import recommendations as recs  # noqa: E402
@@ -1143,7 +1143,15 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
             borrowed, source = live["mtf"]["mtf_utilize"], "mstock"
         elif live.get("state") != "not_configured":
             note = "Mstock MTF unavailable: " + str(live.get("error") or "unknown") + " (using Trade setup value)"
-        return JSONResponse(apply_margin(payload, borrowed, source=source, source_note=note))
+        payload = apply_margin(payload, borrowed, source=source, source_note=note)
+        # Broker capital for the header = OpenAlgo's funds total (cash + collateral). Read-only; never raises.
+        try:
+            funds_reply = openalgo.get_funds(OpenAlgoClient.api_key_from_env())
+            payload["capital"] = capital_block(funds_reply)
+        except Exception as exc:  # name the error type only: never echo the key or payload
+            payload["capital"] = {"state": "unavailable", "capital_inr": None, "available_cash_inr": None,
+                                  "collateral_inr": None, "error": type(exc).__name__}
+        return JSONResponse(payload)
 
     # ---------------- agent recommendations (apply-to-backend) ----------------
     # A recommendation is the agent's ADVICE for one parameter, stored by the
