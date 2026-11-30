@@ -53,10 +53,15 @@ def test_api_key_is_display_only_and_refused(env):
     assert ok is False
 
 
-def test_status_shows_four_char_preview_not_the_secret(env, tmp_path):
+def test_status_shows_four_char_preview_not_the_secret(env, tmp_path, monkeypatch):
     env["restored"].write_text("BROKER_PASSWORD=Sup3rSecretPass\nBROKER_API_KEY=ab\n", encoding="utf-8")
+    # status() reads the real GROUPS paths (the host repo .env). Point it at the tmp file
+    # so BROKER_USERNAME is genuinely absent here, regardless of the host .env.
+    monkeypatch.setattr(cu, "GROUPS", [{"id": "broker", "title": "Broker", "fields": [
+        {"name": "BROKER_PASSWORD", "kind": "password", "file": env["restored"], "editable": True},
+        {"name": "BROKER_API_KEY", "kind": "key", "file": env["restored"], "editable": True},
+        {"name": "BROKER_USERNAME", "kind": "user", "file": env["restored"], "editable": True}]}])
     fields = {f["name"]: f for g in cu.status() for f in g["fields"]}
-    # status() reads the real GROUPS paths; check the helper directly for the rule.
     assert cu.preview_of("Sup3rSecretPass", "password") == "Sup3…"
     assert cu.preview_of("ab", "key") == "**"                     # short values reveal nothing
     assert cu.preview_of("https://x.example", "url") == "https://x.example"

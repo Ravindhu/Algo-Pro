@@ -29,6 +29,20 @@ def _paths(tmp_path):
             "holidays": tmp_path / "holidays.csv"}
 
 
+def _isolate_env(monkeypatch):
+    """Keep the host repo .env out of create_app.
+
+    create_app calls load_env_file(), which would re-inject DASHBOARD_SESSION_SECRET /
+    DASHBOARD_API_TOKEN from the host .env into os.environ right after delenv, so rotation
+    reads them as pinned and never runs. Neutralise both the loader and the pins.
+    """
+    import app
+    monkeypatch.setattr(app, "load_env_file", lambda *a, **k: False)
+    monkeypatch.delenv("DASHBOARD_SESSION_SECRET", raising=False)
+    monkeypatch.delenv("DASHBOARD_API_TOKEN", raising=False)
+    monkeypatch.delenv("DASHBOARD_KEY_MAX_AGE_DAYS", raising=False)
+
+
 def _backdate(path, days):
     stamp = time.time() - days * DAY
     os.utime(path, (stamp, stamp))
@@ -37,8 +51,7 @@ def _backdate(path, days):
 def test_old_key_is_rotated_at_start_and_audited(tmp_path, monkeypatch):
     from app import create_app
 
-    monkeypatch.delenv("DASHBOARD_SESSION_SECRET", raising=False)
-    monkeypatch.delenv("DASHBOARD_KEY_MAX_AGE_DAYS", raising=False)
+    _isolate_env(monkeypatch)
     paths = _paths(tmp_path)
     paths["session_secret"].parent.mkdir(parents=True)
     paths["session_secret"].write_text("ancient-key\n", encoding="utf-8")
@@ -54,8 +67,7 @@ def test_old_key_is_rotated_at_start_and_audited(tmp_path, monkeypatch):
 def test_cookie_from_before_a_rotation_stops_working(tmp_path, monkeypatch):
     from app import create_app
 
-    monkeypatch.delenv("DASHBOARD_SESSION_SECRET", raising=False)
-    monkeypatch.delenv("DASHBOARD_KEY_MAX_AGE_DAYS", raising=False)
+    _isolate_env(monkeypatch)
     paths = _paths(tmp_path)
 
     first = testclient.TestClient(create_app(paths))

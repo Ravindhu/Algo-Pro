@@ -154,6 +154,7 @@ def enrich_candidates(candidates: Any, reader: Optional[QuoteReader],
                       exchange: str = "NSE",
                       prev_close_fn: Optional[Callable[[str], Optional[float]]] = None,
                       *, sandbox_circuit_pct: Optional[float] = None,
+                      surveillance_fn: Optional[Callable[[str], Optional[bool]]] = None,
                       ) -> Dict[str, Any]:
     """Add ``circuit_pct`` / ``asm_gsm`` to each candidate from the broker quote.
 
@@ -164,6 +165,11 @@ def enrich_candidates(candidates: Any, reader: Optional[QuoteReader],
     candidate is returned unenriched with that reason, and nothing is invented.
     """
     rows = [dict(c) for c in (candidates or []) if isinstance(c, dict) and c.get("symbol")]
+    # surveillance_fn (2026-11-30): a fallback ASM/GSM source for brokers that do not publish
+    # it (mStock does not). It is asked ONLY when the quote carries no flag, and only a
+    # definite True/False is used; None (source unreachable) keeps the flag unknown, so the
+    # fail-closed drop in screen_rows still applies. The exchange list is the source of truth,
+    # so this is not a relaxation - it is verification from the authoritative record.
     failed = []
     enriched = 0
     for row in rows:
@@ -197,6 +203,14 @@ def enrich_candidates(candidates: Any, reader: Optional[QuoteReader],
             row["band_source"] = "sandbox_default"
         data = _quote_data(reply)
         flag = _surveillance(data)
+        if flag is None and surveillance_fn is not None:
+            try:
+                fallback = surveillance_fn(symbol)
+            except Exception:  # noqa: BLE001 - a lookup must not stop the screen
+                fallback = None
+            if fallback is not None:
+                flag = bool(fallback)
+                row["surveillance_source"] = "nse"
         row["circuit_pct"] = band["circuit_pct"]
         # Unknown surveillance stays unknown; screen_rows refuses it.
         row["asm_gsm"] = bool(flag) if flag is not None else None

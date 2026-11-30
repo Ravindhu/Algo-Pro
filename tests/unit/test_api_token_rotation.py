@@ -33,7 +33,10 @@ def test_token_due_is_replaced_owner_only(tmp_path):
     assert (rotated, reason) == (True, "rotated")
     new_value = path.read_text(encoding="utf-8").strip()
     assert new_value and new_value != "old-token-value"
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    # 0o600 is POSIX-only. On Windows os.chmod only toggles the read-only bit and
+    # S_IMODE returns 0o666, so assert the exact bits only where they are meaningful.
+    if os.name == "posix":
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
 def test_env_pinned_token_is_never_rotated(tmp_path):
