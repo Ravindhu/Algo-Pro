@@ -225,6 +225,15 @@ def enrich_candidates(candidates: Any, reader: Optional[QuoteReader],
             band = {"circuit_pct": float(sandbox_circuit_pct), "prev_close": band["prev_close"], "reason": ""}
             row["band_source"] = "sandbox_default"
         data = _quote_data(reply)
+        # Price for the screener panel (owner 2026-11-30): the broker's last traded price, else the
+        # previous close. Both are broker numbers; when neither exists the price stays None, never guessed.
+        ltp = _num(data.get("ltp")) if data else None
+        if ltp is not None and ltp > 0:
+            row["price"], row["price_source"] = round(ltp, 2), "ltp"
+        elif _num(data.get("prev_close") if data else None):
+            row["price"], row["price_source"] = round(float(data["prev_close"]), 2), "prev_close"
+        else:
+            row["price"], row["price_source"] = None, None
         flag = _surveillance(data)
         if flag is None and surveillance_fn is not None:
             try:

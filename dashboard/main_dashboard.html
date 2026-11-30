@@ -1402,6 +1402,7 @@
 
   async function saveSetup(ev) {
     ev.preventDefault();
+    const symbols = Number($("su-symbols").value);
     if (!Number.isInteger(symbols) || symbols < 1 || symbols > 100) return setSetupMsg("Max symbols per portfolio must be a whole number 1-100.", "r");
     const strategies = [...document.querySelectorAll("#su-strategies input:checked")].map(c => c.value);
     if (!strategies.length) return setSetupMsg("Tick at least one strategy.", "r");
@@ -1742,7 +1743,7 @@
     $("pf-rowsnote").textContent = p.truncated ? "first " + holdings.length + " of " + s.count : (holdings.length ? holdings.length + " shown" : "");
   }
 
-  // Header capital: broker cash + holdings, value in bold. Shows a dash when the broker does not answer.
+  // Header capital: OpenAlgo funds total (available cash + collateral), value in bold. Dash when the broker does not answer.
   function renderCapital(c) {
     const el = $("capital");
     if (!c || c.state !== "ok" || c.capital_inr == null) {
@@ -1754,7 +1755,8 @@
     const b = document.createElement("b");
     b.textContent = "₹" + Number(c.capital_inr).toLocaleString("en-IN", {maximumFractionDigits: 0});
     el.appendChild(b);
-    el.title = "Broker account capital: available cash ₹" + Number(c.available_cash_inr).toLocaleString("en-IN") + " + holdings value";
+    el.title = "OpenAlgo funds total: available cash ₹" + Number(c.available_cash_inr).toLocaleString("en-IN")
+      + " + collateral ₹" + Number(c.collateral_inr || 0).toLocaleString("en-IN");
   }
 
   async function loadPortfolio() {
