@@ -693,6 +693,13 @@
   <div class="sheet">
     <div class="sheet-h">
       <div><b id="settitle">Settings</b></div>
+      <div id="cr-2fa" class="cr-2fa" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <label id="cr-label" for="cr-totp" class="d">2FA code (required for every save below). Each field saves into .env when you leave it. Only the first 4 characters are shown.</label>
+        <input id="cr-totp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit 2FA code">
+        <span id="cr-timer" class="d" style="margin-left:8px"></span>
+        <button type="button" id="cr-show" hidden>Enter 2FA code</button>
+        <span id="cr-msg" class="d"></span>
+      </div>
       <button type="button" id="setclose">Close ×</button>
     </div>
     <div class="sheet-b">
@@ -705,14 +712,6 @@
         <button type="button" role="tab" class="tab" data-stab="infra" aria-selected="false">Infrastructure</button>
       </div>
       <p id="acct-need" class="d" hidden>Sign in (top right) to change account, profile and credential values.</p>
-      <div id="cr-2fa" class="cr-2fa">
-        <label id="cr-label" for="cr-totp" class="d">2FA code (required for every save below). Each field saves into .env when you leave it. Only the first 4 characters are shown.</label>
-        <input id="cr-totp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit 2FA code">
-        <span id="cr-timer" class="d" style="margin-left:8px"></span>
-        <button type="button" id="cr-show" hidden>Enter 2FA code</button>
-        <span id="cr-msg" class="d"></span>
-      </div>
-
       <section class="sec" data-spanel="account" hidden>
         <h2 class="sechead">Account</h2>
         <div id="acct-in" hidden>
