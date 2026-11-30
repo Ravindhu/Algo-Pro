@@ -8,11 +8,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
 GENESIS = "0" * 64
+
+# Serialise every read/append across threads. The dashboard spawns several daemon
+# threads (broker signin, screener, holiday refresh) that write the SAME audit file;
+# without this lock their appends interleave and split a hash-chained record in two,
+# which then breaks every later read_all(). One lock guards the whole chain per process.
+_LOCK = threading.RLock()
 
 
 def _digest(body: Dict[str, Any]) -> str:
@@ -24,24 +31,30 @@ class AuditLog:
 
     def __init__(self, path) -> None:
         self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._last = self._last_hash()
+        with _LOCK:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self._last = self._last_hash()
 
     def _last_hash(self) -> str:
         records = self.read_all()
         return records[-1]["hash"] if records else GENESIS
 
     def append(self, kind: str, payload: Dict[str, Any]) -> str:
-        body = {
-            "ts": datetime.now(timezone.utc).isoformat(),
-            "kind": kind,
-            "payload": payload,
-            "prev": self._last,
-        }
-        digest = _digest(body)
-        with self.path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"hash": digest, **body}, sort_keys=True, default=str) + "\n")
-        self._last = digest
+        with _LOCK:
+            # Re-read the real tail from disk so separately-constructed instances that
+            # append to the SAME file (one per thread) all chain onto the actual last
+            # record, not a stale in-memory copy. The lock makes this read+append atomic.
+            self._last = self._last_hash()
+            body = {
+                "ts": datetime.now(timezone.utc).isoformat(),
+                "kind": kind,
+                "payload": payload,
+                "prev": self._last,
+            }
+            digest = _digest(body)
+            with self.path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"hash": digest, **body}, sort_keys=True, default=str) + "\n")
+            self._last = digest
         return digest
 
     def read_all(self) -> List[Dict[str, Any]]:

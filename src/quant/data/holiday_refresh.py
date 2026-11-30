@@ -146,10 +146,19 @@ def refresh(now: dt.datetime, *, base_url: str, api_key_provider: Callable[[], s
     except Exception as exc:  # noqa: BLE001 - a failed refresh must never stop the dashboard
         reason = f"{type(exc).__name__}: {exc}"[:300]
         state.update({"popup_required": True, "last_error": reason, "last_attempt": now.isoformat()})
-        write_state(state_path, state)
-        audit_append("holiday_fetch", {"ok": False, "reason": reason})
-        audit_append("alert", {"level": "CRITICAL", "category": "system",
-                               "message": "NSE holiday list not updated from OpenAlgo; owner must check: " + reason[:200]})
+        try:
+            write_state(state_path, state)
+        except Exception:  # noqa: BLE001 - best-effort: a state write error must not escape the thread
+            pass
+        # Audit + alert are best-effort. A failure to log (e.g. a contended or corrupt
+        # audit file) must NOT escape this function: refresh() advertises "never raises"
+        # and runs in a daemon thread, where an escape becomes an unhandled-thread error.
+        try:
+            audit_append("holiday_fetch", {"ok": False, "reason": reason})
+            audit_append("alert", {"level": "CRITICAL", "category": "system",
+                                   "message": "NSE holiday list not updated from OpenAlgo; owner must check: " + reason[:200]})
+        except Exception:  # noqa: BLE001 - logging a failure must never become a failure
+            pass
         return {"status": "failed", "reason": reason}
 
 
