@@ -68,6 +68,25 @@ def _screen_clock(path: Path) -> float:
         return 0.0
 
 
+def hide_screener_names(view: Dict[str, Any], use_screener: bool) -> Dict[str, Any]:
+    """Panel view for the A switch (owner request 2026-11-30).
+
+    A on: the view is returned unchanged. A off: only manual rows stay; Screener.in names are
+    hidden. The saved screen itself is not touched (it is still received and kept fresh).
+    """
+    if use_screener:
+        return view
+    manual = [r for r in view.get("rows", []) if r.get("status") == "manual"]
+    hidden = int(view.get("count", 0)) - len([r for r in view.get("rows", []) if r.get("status") == "manual"])
+    out = dict(view)
+    out["rows"] = manual
+    out["count"] = len(manual)
+    out["hidden_count"] = max(0, hidden)
+    out["state"] = "hidden" if not manual else "ok"
+    out["note"] = "Screener.in names are hidden (A is off). They are still received." if view.get("state") != "not_run" else view.get("note", "")
+    return out
+
+
 def read_screener(path: Optional[Path] = None, *,
                   ticker_fn: Optional[Callable[[str], Optional[str]]] = None) -> Dict[str, Any]:
     """The selected names from the last screener run, or an empty state.

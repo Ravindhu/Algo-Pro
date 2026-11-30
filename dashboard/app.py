@@ -200,6 +200,7 @@ def load_state(paths: Dict[str, Path], last_prices: Optional[Dict[str, float]] =
     source_state = source_mode.read(paths.get("source_mode", SOURCE_MODE_PATH))
     use_manual, use_screener = source_mode.effective(source_state)
     overview["screener_source"] = {**source_state, "use_manual": use_manual, "use_screener": use_screener}
+    overview["screener"] = home_view.hide_screener_names(overview["screener"], use_screener)  # A off: manual only
     from quant.core import full_auto_steps  # Full Auto status (read-only; 2026-11-27)
     overview["full_auto"] = full_auto_steps.status(paths.get("full_auto_state", DEFAULT_PATHS["full_auto_state"]),
                                                    paths.get("live_kill", DEFAULT_PATHS["live_kill"]))
