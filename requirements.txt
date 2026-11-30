@@ -118,6 +118,11 @@ pdfplumber==0.11.10
 # just makes every scheduled login fail at 08:45. Pin it here.
 pyotp==2.10.0
 
+# REQUIRED for the owner's 2FA QR code (owner request 2026-11-30). The dashboard route
+# /api/account/totp/qr imports segno; without it the QR image is blank. Version read from the
+# installed distribution (pip) on 2026-11-30.
+segno==1.6.6
+
 
 # -----------------------------------------------------------------------------
 # 5. OPTIONAL ANALYTICS  (pyproject extra: screener-fallback)
