@@ -56,6 +56,7 @@ GROUPS: List[dict] = [
         {"name": "SCREENER_USERNAME", "kind": "user", "file": REPO_ENV, "editable": True},
         {"name": "SCREENER_PASSWORD", "kind": "password", "file": REPO_ENV, "editable": True},
         {"name": "URL_SCREENER_DOT_IN", "kind": "url", "file": REPO_ENV, "editable": True},
+        {"name": "Screenerdotin_sessionid", "kind": "key", "file": REPO_ENV, "editable": True},
     ]},
     {"id": "llm", "title": "LLM / cloud API", "fields": [
         {"name": "OLLAMA_HOST", "kind": "url", "file": REPO_ENV, "editable": True},

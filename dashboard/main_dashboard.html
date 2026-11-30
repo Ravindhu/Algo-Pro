@@ -678,6 +678,7 @@
         <button type="button" role="tab" class="tab" data-stab="account" aria-selected="false">Account</button>
         <button type="button" role="tab" class="tab" data-stab="broker" aria-selected="false">Broker</button>
         <button type="button" role="tab" class="tab" data-stab="openalgo" aria-selected="false">OpenAlgo</button>
+        <button type="button" role="tab" class="tab" data-stab="screener" aria-selected="false">Screener</button>
         <button type="button" role="tab" class="tab" data-stab="llm" aria-selected="false">LLM / cloud API</button>
         <button type="button" role="tab" class="tab" data-stab="infra" aria-selected="false">Infrastructure</button>
         <button type="button" role="tab" class="tab" data-stab="profile" aria-selected="false">Profile</button>
@@ -719,6 +720,12 @@
         <div id="cr-openalgo"></div>
       </section>
 
+      <section class="sec" data-spanel="screener" hidden>
+        <h2 class="sechead">Screener</h2>
+        <p class="d">Username, password, session cookie and URL for Screener.in. The session cookie is refreshed by the login flow; type a value here only to set it by hand.</p>
+        <div id="cr-screener"></div>
+      </section>
+
       <section class="sec" data-spanel="llm" hidden>
         <h2 class="sechead">LLM / cloud API</h2>
         <div id="cr-llm"></div>
@@ -732,14 +739,6 @@
           <div id="fa-detail" class="d"></div>
           <button id="fa-btn" type="button">Full Auto: turn on</button>
         </div>
-        <h2 class="sechead">Screener login</h2>
-        <div id="cr-screener"></div>
-        <h2 class="sechead">Secrets (.env)</h2>
-        <p class="d">Saved on this machine. Values are never shown again. Leave a box empty to keep the saved value.</p>
-        <div id="envform"></div>
-        <button type="button" id="envsave">SAVE SECRETS</button>
-        <span id="envmsg" class="d"></span>
-
         <h3>Scheduler</h3>
         <form id="schedform" autocomplete="off">
           <label>OS <select id="sc-os"><option value="auto">Auto-detect</option><option value="windows">Windows</option><option value="ubuntu">Ubuntu</option></select></label>
@@ -1775,42 +1774,6 @@
     return res.j.error || ("Failed (HTTP " + res.status + ").");
   }
 
-  // ---- Secrets (.env): owner only. The server never returns a value; empty boxes keep the saved value. ----
-  const SECRET_KEYS_HIDDEN = /PASSWORD|TOTP_SECRET|API_KEY/;
-  async function loadEnv() {
-    const res = await jget("/api/env");
-    if (!res.ok) { $("envform").textContent = ""; sMsg("envmsg", describeFail(res), "r"); return; }
-    const form = $("envform");
-    form.textContent = "";
-    for (const key of res.j.editable) {
-      const label = document.createElement("label");
-      label.textContent = key + (res.j.set[key] ? "  (saved)" : "  (not set)");
-      const input = document.createElement("input");
-      input.type = SECRET_KEYS_HIDDEN.test(key) ? "password" : "text";
-      input.id = "env-" + key;
-      input.autocomplete = "off";
-      input.placeholder = res.j.set[key] ? "saved: leave empty to keep" : "enter value";
-      label.appendChild(input);
-      form.appendChild(label);
-    }
-  }
-  $("envsave").onclick = async () => {
-    const values = {};
-    for (const input of document.querySelectorAll("#envform input")) {
-      values[input.id.slice(4)] = input.value;
-    }
-    sMsg("envmsg", "Saving…", "d");
-    const res = await jpost("/api/env", {values});
-    // Clear every box straight away, so no typed secret stays on the page.
-    document.querySelectorAll("#envform input").forEach(i => { i.value = ""; });
-    if (res.ok) {
-      sMsg("envmsg", res.j.saved.length ? "Saved: " + res.j.saved.join(", ") : "Nothing new to save.", "g");
-      loadEnv();
-    } else {
-      sMsg("envmsg", describeFail(res), "r");
-    }
-  };
-
   async function loadInfra() {
     const res = await jget("/api/infrastructure");
     const ul = $("infra");
@@ -2125,7 +2088,7 @@
     $("setmodal").hidden = false;
     setSettingsTab(tab || "infra");
     $("setclose").focus();
-    loadInfra(); loadEnv(); loadSchedule(); loadEngine(); loadAccount();
+    loadInfra(); loadSchedule(); loadEngine(); loadAccount();
   }
   function closeSettings() { $("setmodal").hidden = true; $("setbtn").focus(); }
   $("setbtn").onclick = openSettings;
