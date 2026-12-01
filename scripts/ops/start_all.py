@@ -466,21 +466,20 @@ def start_websocket() -> bool:
 
 
 def start_engine() -> bool:
-    """Start the trading engine under the supervisor (audit P0-7).
+    """Start the trading engine through the ONE start path (dashboard START uses the same).
 
-    OFF BY DEFAULT. Starting the engine is a trading decision, not a
-    convenience: this launcher only guarantees the platform underneath it.
-    Pass --engine to opt in; the supervisor then applies its restart gates
-    (kill switch, OpenAlgo, positionbook, working orders, quote) before every
-    start and refuses to retry a safety stop.
+    Item C (2026-12-01): this used to spawn supervise_bot.py directly, with no PID file and no
+    lock, so the dashboard could start a second chain. It now calls engine_control.start_engine,
+    which takes the start lock, refuses while a chain holds a lock, and writes the PID file.
+
+    OFF BY DEFAULT. Starting the engine is a trading decision, not a convenience: this launcher
+    only guarantees the platform underneath it. Pass --engine to opt in.
     """
-    py = venv_python()
-    if py is None:
-        fail("no project venv found")
-        return False
-    proc = spawn("engine", [str(py), str(ROOT / "scripts" / "ops" /
-                                      "supervise_bot.py")], cwd=ROOT)
-    return proc is not None
+    from quant.core import engine_control
+    ok_, message, pid = engine_control.start_engine(
+        kill_active=False, mode=engine_control.bot_mode())
+    (ok if ok_ else fail)(message)
+    return ok_
 
 
 def start_dashboard(autostart_mode: bool = False) -> bool:

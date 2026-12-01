@@ -95,6 +95,7 @@ class OpenAlgoClient:
         mode: str,
         compliance: Optional[object] = None,
         exchange: str = "NSE",
+        require_trading_lock: bool = False,
     ) -> None:
         if exchange not in ("NSE", "BSE"):
             raise ValueError(f"unsupported exchange: {exchange!r}")
@@ -107,6 +108,9 @@ class OpenAlgoClient:
         # ID/registration fields, 2026-11-11). None means "not configured", which refuses
         # live orders (fail closed).
         self.compliance = compliance
+        # Item E (2026-12-01): when True, every send needs THIS process to hold bot.lock, so a
+        # second process cannot place orders even if its mode guard passes.
+        self.require_trading_lock = require_trading_lock
 
     @staticmethod
     def api_key_from_env() -> str:
@@ -167,6 +171,11 @@ class OpenAlgoClient:
     def _check_session_guard(self, api_key: str = "") -> None:
         """Mode checks shared by every send. No intent needed."""
         self._check_mode()
+        if self.require_trading_lock:
+            from quant.core import single_instance as si
+            if not si.holds(si.bot_lock_path()):
+                raise PermissionError("order refused: this process does not hold bot.lock "
+                                      "(only the single trading process may send orders)")
         if self.mode == "live":
             self._check_live_session(api_key)
         else:

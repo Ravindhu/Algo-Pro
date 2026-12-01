@@ -141,6 +141,24 @@ def _spawn_supervisor(*, mode: str, pid_path: Path, log_path: Path, supervisor: 
     return proc.pid
 
 
+def chain_busy(pid_path: Path = PID_FILE) -> Optional[str]:
+    """Item D (2026-12-01): the OS locks say a trading chain is alive, even with no PID file.
+
+    A supervisor holds ``supervisor.lock``; the bot process holds ``bot.lock``. The lock is the
+    truth: a PID can be stale, but a held lock means a live process. Lock files sit next to the
+    PID file, so tests that pass a temp PID path never touch the real repo folder.
+    """
+    from quant.core import single_instance as si
+    folder = Path(pid_path).parent
+    sup = si.supervisor_lock_path(folder)
+    if si.is_held(sup):
+        return f"a supervisor holds {si.SUPERVISOR_LOCK} ({si.holder_info(sup) or 'holder unknown'})"
+    bot = si.bot_lock_path(folder)
+    if si.is_held(bot):
+        return f"a trading process holds {si.BOT_LOCK} ({si.holder_info(bot) or 'holder unknown'})"
+    return None
+
+
 def start_engine(*, kill_active: bool, pid_path: Path = PID_FILE, log_path: Path = LOG_FILE,
                  supervisor: Path = SUPERVISOR, mode: str = "paper",
                  now: Optional[float] = None) -> Tuple[bool, str, Optional[int]]:
@@ -159,12 +177,19 @@ def start_engine(*, kill_active: bool, pid_path: Path = PID_FILE, log_path: Path
         return False, "refused: an engine start is already in progress.", None
     try:
         existing = running_pid(pid_path)
+        # Item D: a held lock blocks a start even when the PID file is missing or stale.
+        busy = None if existing is not None else chain_busy(pid_path)
         # Phase 3 (audit items 2, 13): every owner kill file blocks a start, not only the paper one.
         from quant.risk.kill_switch import operator_kill_active
         any_kill, kill_reason = operator_kill_active(ROOT)
-        allowed, message = decide_start(bool(kill_active or any_kill), existing is not None)
+        allowed, message = decide_start(bool(kill_active or any_kill),
+                                        existing is not None or busy is not None)
         if not allowed:
-            return False, (message if not any_kill else f"refused: {kill_reason}"), existing
+            if any_kill:
+                return False, f"refused: {kill_reason}", existing
+            if busy is not None and existing is None:
+                return False, f"refused: {busy}. Stop it first.", None
+            return False, message, existing
         pid = _spawn_supervisor(mode=mode, pid_path=pid_path, log_path=log_path,
                                 supervisor=supervisor, now=now)
     finally:
@@ -207,6 +232,17 @@ def _wait_for_exit(pid: int, timeout: float) -> bool:
         time.sleep(0.25)
 
 
+def _wait_for_locks_free(pid_path: Path, timeout: float) -> bool:
+    """True once neither trading lock is held (polls until ``timeout``)."""
+    deadline = time.monotonic() + timeout
+    while True:
+        if chain_busy(pid_path) is None:
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.25)
+
+
 def stop_engine(*, pid_path: Path = PID_FILE,
                 wait_seconds: float = STOP_WAIT_SECONDS) -> Tuple[bool, str, Optional[int]]:
     """Stop the engine process only. Returns (ok, message, pid).
@@ -231,6 +267,11 @@ def stop_engine(*, pid_path: Path = PID_FILE,
         return False, (f"stop sent to engine pid {pid}, but it is still running after "
                        f"{wait_seconds:.0f}s. PID file kept: the engine is NOT confirmed stopped. "
                        "Check it before starting again."), pid
+    # Item D: the supervisor may be gone while its bot child still holds bot.lock. The stop is not
+    # confirmed until both locks are free, so the PID file stays and a new start stays refused.
+    if not _wait_for_locks_free(pid_path, wait_seconds):
+        return False, (f"engine pid {pid} exited, but a trading process still holds bot.lock. "
+                       "PID file kept: check the bot process before starting again."), pid
     try:
         pid_path.unlink()
     except OSError:

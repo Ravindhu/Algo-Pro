@@ -156,6 +156,14 @@ def main(argv: list[str] | None = None) -> int:
                     help="skip the safety gates (paper/debug only)")
     args = ap.parse_args(argv)
 
+    # Item B (2026-12-01): one supervisor chain at a time. The OS lock is taken BEFORE any work,
+    # so a second copy exits at once with EXIT_ALREADY_RUNNING and starts nothing.
+    from quant.core import single_instance as si
+    if not si.acquire(si.supervisor_lock_path()):
+        print("supervise_bot: refused - another supervisor chain already holds "
+              f"{si.SUPERVISOR_LOCK} ({si.holder_info(si.supervisor_lock_path())})")
+        return si.EXIT_ALREADY_RUNNING
+
     script = BOT_SCRIPTS[args.mode]
     if not script.is_file():
         print(f"bot runner not found: {script}")

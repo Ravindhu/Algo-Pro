@@ -216,6 +216,13 @@ def main(argv=None) -> int:
     p.add_argument("--max-cycles", type=int, default=None)
     args = p.parse_args(argv)
 
+    # Item B (2026-12-01): one trading process at a time. Taken before any other work.
+    from quant.core import single_instance as si
+    if not si.acquire(si.bot_lock_path()):
+        print(f"run_strategy_bot: refused - another trading process holds {si.BOT_LOCK} "
+              f"({si.holder_info(si.bot_lock_path())})", flush=True)
+        return si.EXIT_ALREADY_RUNNING
+
     api_key = OpenAlgoClient.api_key_from_env()
     reader = OpenAlgoReadOnly(args.base_url, http_transport)
     bot, audit = build_bot(
