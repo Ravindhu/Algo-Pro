@@ -36,12 +36,10 @@
   button.stop { color: var(--bad); border-color: var(--bad); }
   /* START ENGINE is filled green so it is clear whether it has been pressed (owner request 2026-11-27) */
   button#engstart { background: var(--ok); color: #03140d; border-color: var(--ok); font-weight: 700; }
-  /* while the engine runs, START ENGINE pulses (owner request 2026-11-30; replaces the header chip) */
-  button#engstart.running { animation: enginepulse 1.6s ease-in-out infinite; }
-  @keyframes enginepulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(46,230,166,.6); }
-    50% { box-shadow: 0 0 0 6px rgba(46,230,166,0); }
-  }
+  /* While the engine runs, START ENGINE is LOCKED and RED (owner request 2026-12-01). It turns
+     green again only after the engine has stopped. Solid red (not the 40% disabled fade) so the
+     lock is clear to see. */
+  button#engstart.running { background: var(--bad); color: #1a0209; border-color: var(--bad); cursor: not-allowed; }
   /* OPENALGO button is green when the OpenAlgo dashboard is ready (broker connected) */
   button#oabtn.ready { background: var(--ok); color: #03140d; border-color: var(--ok); font-weight: 700; }
   .ph-flex { display: flex; align-items: center; gap: 6px; }
@@ -2026,6 +2024,11 @@
     const running = !!res.j.running;
     engineRunning = running;
     $("eng-state").textContent = running ? "Engine: running (pid " + res.j.pid + ")" : "Engine: stopped";
+    // Locked while a chain runs (red); enabled and green once it has stopped (owner request 2026-12-01).
+    $("engstart").disabled = running;
+    $("engstart").title = running
+      ? "Locked: the engine is running. Press STOP first, then START ENGINE."
+      : "Log in to the broker, then start the engine. Refused while the kill switch is on or an engine is running";
   }
   // Engine mode for START ENGINE. Read at boot from /api/engine, which reads config/bot.yaml
   // (mode + live_enabled must BOTH agree). Live does NOT bypass anything: OpenAlgo's analyzer

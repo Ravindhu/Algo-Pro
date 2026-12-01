@@ -31,3 +31,9 @@ Owner request: stop two supervisor chains running at once. Implement items A-F.
 - Live stays off (`config/bot.yaml`: `mode: paper`, `live_enabled: false`).
 - No change to order sizing, strategies or risk limits.
 - Lock files live in `data/run/`. `QUANT_RUN_DIR` may override the folder (tests and ops).
+
+## Dashboard button (owner request 2026-12-01, follow-up)
+- START ENGINE is LOCKED and RED while the engine runs (disabled, tooltip says press STOP first).
+- It turns GREEN and enabled again once the engine has stopped (`loadEngine()` every 10 s and after each click).
+- Deviation from UI_RULES (Disabled = 40% opacity): solid red, so the lock is clear to see.
+- Tests: `tests/unit/test_engine_button_lock.py` (4 passed). Page JS syntax-checked with node.
