@@ -49,6 +49,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from quant.core.single_instance import EXIT_ALREADY_RUNNING
+
 logger = logging.getLogger(__name__)
 
 __all__ = [
@@ -225,6 +227,11 @@ class Supervisor:
 
     def should_restart(self, exit_code: int) -> Dict[str, Any]:
         """Decide whether ``exit_code`` may be restarted. Pure (no sleeping)."""
+        if exit_code == EXIT_ALREADY_RUNNING:
+            # Item B (2026-12-01): another trading process holds bot.lock. Restarting would only
+            # repeat the refusal, and a second trader is exactly what must never run.
+            return {"restart": False, "reason": (
+                "another trading process holds bot.lock; stop it first, then start again")}
         fatal = exit_code in FATAL_EXIT_CODES
         allowed_codes = self.config.restart_on_exit_codes
         by_code = (exit_code in allowed_codes) if allowed_codes is not None \

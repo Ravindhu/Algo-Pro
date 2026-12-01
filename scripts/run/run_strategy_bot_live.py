@@ -175,7 +175,8 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
                    startup_fn: Callable = _live_checks.startup_checks,
                    alerts: Optional[Alerts] = None,
                    on_critical: Optional[Callable[[str], None]] = None,
-                   settings_path=None, sandbox: bool = False):
+                   settings_path=None, sandbox: bool = False,
+                   require_trading_lock: bool = False):
     """Wire the live bot. Raises BotRefused unless every start gate passes. Places no orders.
 
     ``sandbox=True`` (2026-11-27): the same bot, with orders through OpenAlgo's analyzer (sandbox,
@@ -214,6 +215,8 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
     client = OpenAlgoClient(
         base_url, transport, mode="analyze" if sandbox else "live",
         compliance=ComplianceGate(ComplianceConfig(audit_dir=str(state_dir))),
+        # Item E (2026-12-01): the process must hold bot.lock before any order is sent.
+        require_trading_lock=require_trading_lock,
     )
     readonly = reader if reader is not None else OpenAlgoReadOnly(base_url, transport)
     if sandbox and readonly.analyzer_mode(api_key) is not True:
@@ -317,10 +320,18 @@ def main(argv=None) -> int:
                    help="orders go to OpenAlgo's sandbox (analyzer ON); config mode is not changed")
     args = p.parse_args(argv)
 
+    # Item B (2026-12-01): one trading process at a time, taken before any other work.
+    from quant.core import single_instance as si
+    if not si.acquire(si.bot_lock_path()):
+        print(f"run_strategy_bot_live: refused - another trading process holds {si.BOT_LOCK} "
+              f"({si.holder_info(si.bot_lock_path())})", flush=True)
+        return si.EXIT_ALREADY_RUNNING
+
     api_key = OpenAlgoClient.api_key_from_env()
     bot, audit = build_live_bot(
         bot_cfg_path=args.config, limits_path=args.limits, state_dir=args.state_dir,
         base_url=args.base_url, api_key=api_key, sandbox=args.sandbox,
+        require_trading_lock=True,
         on_critical=lambda msg: print(f"CRITICAL: {msg}", flush=True),
     )
     # Screen refresh every 5 minutes, inside the loop (starts and stops with the bot).
