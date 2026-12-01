@@ -85,6 +85,7 @@ class OpenAlgoClient:
     ANALYZER_PATH = "/api/v1/analyzer"
     ORDERSTATUS_PATH = "/api/v1/orderstatus"
     HOLDINGS_PATH = "/api/v1/holdings"
+    FUNDS_PATH = "/api/v1/funds"
     TRADEBOOK_PATH = "/api/v1/tradebook"
 
     def __init__(
@@ -329,6 +330,12 @@ class OpenAlgoClient:
         if not api_key:
             raise ValueError("holdings needs an API key")
         return self._transport(self.base_url + self.HOLDINGS_PATH, {"apikey": api_key})
+
+    def get_funds(self, api_key: str) -> Dict:
+        """Read broker funds (a read, not an order). Used only by the dashboard capital header."""
+        if not api_key:
+            raise ValueError("funds needs an API key")
+        return self._transport(self.base_url + self.FUNDS_PATH, {"apikey": api_key})
 
     def get_tradebook(self, api_key: str) -> Dict:
         """Read today's trade list (a read, not an order). Used only for holding days in the portfolio header."""
