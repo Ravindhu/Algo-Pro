@@ -106,6 +106,9 @@ echo [5b/6] Local state folders (_restored\ and data\)
 REM Creates the empty folders and README notes. Never creates a .env or any secret.
 "%VPY%" scripts\ops\backup_state.py --setup
 if errorlevel 1 echo   [warn] state folders not set up - see the message above
+REM OpenAlgo and Broker logins from the repo .env go into _restored\.env (names only are printed).
+"%VPY%" scripts\ops\sync_openalgo_credentials.py
+if errorlevel 1 echo   [warn] credential sync did not run - see the message above
 if not exist "_restored\.env" echo   [todo] Put your ORIGINAL .env in _restored\.env (never generate one).
 
 echo.

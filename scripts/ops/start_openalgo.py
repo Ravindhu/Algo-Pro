@@ -81,6 +81,7 @@ RESTORED_DIR = ROOT / "_restored"
 # additional server-side deps (flask-socketio, eventlet, etc.) into it.
 _VENV_CANDIDATES = [
     OPENALGO_DIR / ".venv" / "Scripts" / "python.exe",
+    OPENALGO_DIR / ".venv" / "bin" / "python",          # Linux / Codespace tree venv
     ROOT / ".venv" / "Scripts" / "python.exe",
 ]
 VENV_PY = next((p for p in _VENV_CANDIDATES if p.exists()), _VENV_CANDIDATES[0])
@@ -254,7 +255,15 @@ def main() -> int:
 
     # Bridge _restored/ state into the vendored tree BEFORE importing app,
     # because app.py binds its db paths and .env at import time.
+    # Current OpenAlgo/Broker logins from the dashboard (repo .env) go into _restored/.env first.
     if not args.no_restore:
+        try:
+            sys.path.insert(0, str(ROOT / "scripts" / "ops"))
+            from sync_openalgo_credentials import sync as _sync_credentials
+            report = _sync_credentials()
+            print(f"[OpenAlgo] credentials synced: {', '.join(report['changed']) or 'already current'}")
+        except Exception as exc:  # noqa: BLE001 - a sync problem must not hide the boot error
+            print(f"[OpenAlgo] credential sync skipped: {type(exc).__name__}")
         rc = bootstrap_restored(force=args.force_restore)
         if rc != 0:
             return rc
