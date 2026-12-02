@@ -57,6 +57,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import signal
 import socket
@@ -87,6 +88,8 @@ from quant.core import autostart  # noqa: E402
 VENV_PY_CANDIDATES = [
     ROOT / ".venv" / "Scripts" / "python.exe",
     OPENALGO_DIR / ".venv" / "Scripts" / "python.exe",
+    ROOT / ".venv" / "bin" / "python",                  # Linux / Codespace
+    OPENALGO_DIR / ".venv" / "bin" / "python",          # Linux / Codespace
 ]
 
 LINE = "-" * 62
@@ -153,8 +156,22 @@ def port_in_use(port: int) -> bool:
 
 
 def port_owners(port: int) -> List[int]:
-    """PIDs listening on ``port`` (Windows via netstat, else via lsof)."""
+    """PIDs listening on ``port`` (Windows via netstat, Linux via ss, else lsof)."""
     pids: List[int] = []
+    if os.name != "nt":
+        # Codespace / Linux: netstat -p TCP does not exist here, so the owner was never found.
+        for cmd in (["ss", "-ltnpH", f"sport = :{port}"],
+                    ["lsof", "-nP", "-t", f"-iTCP:{port}", "-sTCP:LISTEN"]):
+            try:
+                out = subprocess.run(cmd, capture_output=True, text=True, timeout=15).stdout
+            except (subprocess.SubprocessError, OSError):
+                continue
+            for pid in re.findall(r"pid=(\d+)", out) or re.findall(r"^(\d+)$", out, re.M):
+                if int(pid) not in pids:
+                    pids.append(int(pid))
+            if pids:
+                return pids
+        return pids
     try:
         netstat = subprocess.run(
             ["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True,
@@ -318,6 +335,14 @@ def spawn(name: str, cmd: List[str], cwd: Path) -> Optional[subprocess.Popen]:
         encoding="utf-8",
     )
 
+    if os.name != "nt":
+        # Codespace / Linux: no PowerShell. A new session keeps the child alive after this launcher exits.
+        with open(log_path, "ab") as log_fh:
+            subprocess.Popen(cmd, cwd=str(cwd), stdout=log_fh, stderr=subprocess.STDOUT,
+                             stdin=subprocess.DEVNULL, start_new_session=True)
+        ok(f"{name} started -> {log_path.relative_to(ROOT)}")
+        return None
+
     powershell = Path(os.environ.get("SystemRoot", r"C:\Windows")) / \
         "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
     try:
@@ -436,7 +461,11 @@ def start_openalgo(args: argparse.Namespace) -> bool:
     say("  mode: native (start_openalgo.py)")
     # --no-websocket: app.py starts its own proxy thread. Starting a second
     # one is what produces "address already in use" on 8765.
-    proc = spawn("openalgo", [str(py), str(ROOT / "scripts" / "ops" /
+    # OpenAlgo's own imports (flask, ...) live in the tree venv, which start_openalgo.py also
+    # prefers. The root venv lacks them, so the launcher must run under the tree venv.
+    tree_py = next((p for p in (OPENALGO_DIR / ".venv" / "Scripts" / "python.exe",
+                                OPENALGO_DIR / ".venv" / "bin" / "python") if p.is_file()), py)
+    proc = spawn("openalgo", [str(tree_py), str(ROOT / "scripts" / "ops" /
                                          "start_openalgo.py"), "--no-websocket"],
                  cwd=ROOT)
     return proc is not None

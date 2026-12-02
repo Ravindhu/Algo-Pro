@@ -165,6 +165,21 @@ Ubuntu, when you want new code.
   and a broker login check), or by hand: `sudo systemctl start pov-runner pov-dash`.
 - Both timers and cron are available. Use the timer. Do not run both.
 
+## Linux or GitHub Codespace (dashboard only): `scripts/ops/install_codespace.sh`
+
+Installs both venvs, runs the setup, and starts the FastAPI dashboard on port 8050.
+It does not start OpenAlgo or the trading engine.
+
+```bash
+bash scripts/ops/install_codespace.sh              # install + setup + start dashboard
+bash scripts/ops/install_codespace.sh --no-start   # install + setup only
+bash scripts/ops/install_codespace.sh --stop       # stop the dashboard
+```
+
+Then create the owner account once (you type the password at the prompt):
+`.venv/bin/python scripts/ops/create_dashboard_user.py --name <your-name> --role owner`.
+Enter the broker and OpenAlgo keys in the dashboard, or copy the original `.env` to `_restored/.env`.
+
 ## Retired files
 
 `install.sh`, `scripts/ops/START_ALL.cmd` and `scripts/ops/START_OPENALGO.bat`
