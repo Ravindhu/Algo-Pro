@@ -104,6 +104,19 @@ def test_dashboard_is_in_the_port_list_and_command_is_built():
     assert cmd == ["C:/venv/python.exe", "dashboard/app.py"]
 
 
+def test_spawn_reports_success_so_openalgo_is_not_marked_failed(tmp_path, monkeypatch):
+    # Regression (2026-12-02): spawn returned None on success, so start_openalgo reported
+    # False, step 4 recorded "openalgo" as failed and step 9 verify was skipped.
+    import subprocess
+    monkeypatch.setattr(start_all, "LOG_DIR", tmp_path)
+    monkeypatch.setattr(start_all, "ROOT", tmp_path)
+    monkeypatch.setattr(start_all.os, "name", "posix")
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: object())
+    assert start_all.spawn("svc", ["python", "x.py"], cwd=tmp_path) is True
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: (_ for _ in ()).throw(OSError("boom")))
+    assert start_all.spawn("svc", ["python", "x.py"], cwd=tmp_path) is False
+
+
 def test_autostart_flag_is_parsed(monkeypatch):
     monkeypatch.setattr("sys.argv", ["start_all.py", "--autostart"])
     assert start_all.parse_args().autostart is True

@@ -300,7 +300,8 @@ def run_updates(args: argparse.Namespace) -> bool:
 # --------------------------------------------------------------------------- #
 # Service launch
 # --------------------------------------------------------------------------- #
-def spawn(name: str, cmd: List[str], cwd: Path) -> Optional[subprocess.Popen]:
+def spawn(name: str, cmd: List[str], cwd: Path) -> bool:
+    """Return True when the launch was handed off, False when it could not start."""
     """Start a service that OUTLIVES this launcher and its console.
 
     WHAT WAS TRIED AND FAILED (2026-10-23):
@@ -337,11 +338,15 @@ def spawn(name: str, cmd: List[str], cwd: Path) -> Optional[subprocess.Popen]:
 
     if os.name != "nt":
         # Codespace / Linux: no PowerShell. A new session keeps the child alive after this launcher exits.
-        with open(log_path, "ab") as log_fh:
-            subprocess.Popen(cmd, cwd=str(cwd), stdout=log_fh, stderr=subprocess.STDOUT,
-                             stdin=subprocess.DEVNULL, start_new_session=True)
+        try:
+            with open(log_path, "ab") as log_fh:
+                subprocess.Popen(cmd, cwd=str(cwd), stdout=log_fh, stderr=subprocess.STDOUT,
+                                 stdin=subprocess.DEVNULL, start_new_session=True)
+        except OSError as exc:
+            fail(f"{name} could not start: {exc}")
+            return False
         ok(f"{name} started -> {log_path.relative_to(ROOT)}")
-        return None
+        return True
 
     powershell = Path(os.environ.get("SystemRoot", r"C:\Windows")) / \
         "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
@@ -354,10 +359,10 @@ def spawn(name: str, cmd: List[str], cwd: Path) -> Optional[subprocess.Popen]:
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         ok(f"{name} started -> {log_path.relative_to(ROOT)}")
-        return None
+        return True
     except (subprocess.SubprocessError, OSError) as exc:
         fail(f"{name} could not start: {exc}")
-        return None
+        return False
 
 
 def find_by_cmdline(marker: str) -> List[int]:
@@ -465,10 +470,10 @@ def start_openalgo(args: argparse.Namespace) -> bool:
     # prefers. The root venv lacks them, so the launcher must run under the tree venv.
     tree_py = next((p for p in (OPENALGO_DIR / ".venv" / "Scripts" / "python.exe",
                                 OPENALGO_DIR / ".venv" / "bin" / "python") if p.is_file()), py)
-    proc = spawn("openalgo", [str(tree_py), str(ROOT / "scripts" / "ops" /
-                                         "start_openalgo.py"), "--no-websocket"],
+    # No --no-websocket here: OpenAlgo starts the 8765 proxy itself. Passing the flag left 8765 empty.
+    return spawn("openalgo", [str(tree_py), str(ROOT / "scripts" / "ops" /
+                                          "start_openalgo.py")],
                  cwd=ROOT)
-    return proc is not None
 
 
 def start_websocket() -> bool:
