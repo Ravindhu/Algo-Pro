@@ -134,6 +134,32 @@ def test_missing_target_file_is_created_with_only_that_key(env, tmp_path):
         assert stat.S_IMODE(missing.stat().st_mode) == 0o600
 
 
+def test_save_writes_repo_env_copy_too(env, monkeypatch):
+    """Both copies move together, so the repo-to-_restored sync at start never reverts a save."""
+    monkeypatch.setattr(cu, "RESTORED_ENV", env["restored"])
+    monkeypatch.setattr(cu, "REPO_ENV", env["repo"])
+    monkeypatch.setattr(cu, "ALLOWED", {"OPENALGO_USERNAME": env["restored"]})
+    monkeypatch.setenv("OPENALGO_USERNAME", "before")  # restored after the test
+    ok, _ = cu.update("OPENALGO_USERNAME", "newuser", owner="owner", totp_code=_code(),
+                      users_path=env["users"])
+    assert ok is True
+    assert read_env_value(env["restored"], "OPENALGO_USERNAME") == "newuser"
+    assert read_env_value(env["repo"], "OPENALGO_USERNAME") == "newuser"
+
+
+def test_saved_value_reaches_running_process_at_once(env, monkeypatch):
+    """A dashboard save must not leave the running backend on the old value until restart."""
+    from quant.engines.economics.providers import secrets as sec
+    cleared = []
+    monkeypatch.setattr(sec, "clear_cache", lambda: cleared.append(True))
+    monkeypatch.setenv("OPENALGO_USERNAME", "stale")
+    ok, _ = cu.update("OPENALGO_USERNAME", "newuser", owner="owner", totp_code=_code(),
+                      users_path=env["users"], files=env["files"])
+    assert ok is True
+    assert os.environ["OPENALGO_USERNAME"] == "newuser"
+    assert cleared, "the parsed-.env cache must be dropped so readers see the new value"
+
+
 def test_result_never_contains_the_value(env):
     secret_value = "Sup3r-secret-value"
     ok, reason = cu.update("BROKER_PASSWORD", secret_value, owner="owner", totp_code=_code(),

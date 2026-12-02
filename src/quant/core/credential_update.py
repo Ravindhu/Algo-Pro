@@ -161,15 +161,32 @@ def update(name: str, value: str, *, owner: str, totp_code: str,
         return False, "value is empty, too long or has a line break"
     target = Path(targets[name])
     try:
+        if files is None and target == RESTORED_ENV:
+            # 2026-11-28 (item 2): the readers load the repo-root .env too, so keep it in step.
+            # Written FIRST: sync_openalgo_credentials copies repo .env -> _restored/.env at every
+            # start, so if the second write failed the new value would be reverted by the next sync.
+            write_env_values_or_create(REPO_ENV, {name: text})
         if target.is_file():
             write_env_values(target, {name: text})
         else:
             _create_with(target, name, text)
-        if files is None and target == RESTORED_ENV:
-            # 2026-11-28 (item 2): the readers load the repo-root .env too, so keep it in step.
-            write_env_values_or_create(REPO_ENV, {name: text})
     except FileExistsError:
         return False, f"{target.name} was just created by another save; try again"
     except Exception:  # noqa: BLE001 - the message must not carry the value
         return False, f"could not write {target.name}"
+    _apply_now(name, text)
     return True, f"saved to {target.name}"
+
+
+def _apply_now(name: str, value: str) -> None:
+    """Make the running process use the saved value at once, with no restart.
+
+    The readers check the process environment first and then a parsed-.env cache that lives
+    for the whole process. Without this, a save would be written to disk but ignored until restart.
+    """
+    os.environ[name] = value
+    try:
+        from quant.engines.economics.providers import secrets as _secrets
+        _secrets.clear_cache()
+    except Exception:  # noqa: BLE001 - the cache is only a speed-up; the value is never logged
+        pass
