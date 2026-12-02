@@ -112,8 +112,11 @@ def test_autostart_flag_is_parsed(monkeypatch):
 # ---- B and install wiring (text checks) ----------------------------------------
 
 def test_scheduled_install_run_passes_autostart():
+    # install.bat is a thin shim (one launcher): it forwards --scheduled to launch.py, which adds --autostart.
     text = (ROOT / "install.bat").read_text(encoding="utf-8")
-    assert "start_all.py --autostart" in text
+    assert "launch.py" in text and "%*" in text
+    launch = (ROOT / "scripts/ops/launch.py").read_text(encoding="utf-8")
+    assert "--autostart" in launch and "o.scheduled" in launch
 
 
 def test_scheduled_jobs_have_no_time_limit_and_ignore_duplicates():
