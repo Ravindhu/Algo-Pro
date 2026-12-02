@@ -39,6 +39,7 @@ PREVIEW_CHARS = 4
 #: ``editable`` False = shown only (managed by another flow).
 GROUPS: List[dict] = [
     {"id": "broker", "title": "Broker", "fields": [
+        {"name": "BROKER_NAME", "kind": "model", "file": REPO_ENV, "editable": True},  # broker slug, not a secret
         {"name": "BROKER_USERNAME", "kind": "user", "file": RESTORED_ENV, "editable": True},
         {"name": "BROKER_PASSWORD", "kind": "password", "file": RESTORED_ENV, "editable": True},
         {"name": "BROKER_TOTP_SECRET", "kind": "totp", "file": RESTORED_ENV, "editable": True},
@@ -131,8 +132,11 @@ def clear(name: str, *, owner: str, totp_code: str,
         removed = False
         if target.is_file():
             removed = remove_env_value(target, name)
-        if files is None and target == RESTORED_ENV and REPO_ENV.is_file():
-            removed = remove_env_value(REPO_ENV, name) or removed
+        if files is None:
+            # Both copies are kept in step (repo .env and _restored/.env), so clear both.
+            for copy in (RESTORED_ENV, REPO_ENV):
+                if copy != target and copy.is_file():
+                    removed = remove_env_value(copy, name) or removed
     except Exception:  # noqa: BLE001 - the message must not carry the value
         return False, f"could not clear {name} in {target.name}"
     os.environ.pop(name, None)
