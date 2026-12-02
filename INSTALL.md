@@ -10,23 +10,30 @@ The trading engine stays stopped until you start it.
 2. Clone or download this repo.
 3. Double-click **`install.bat`**.
 
-Each run:
-1. Updates the repo (fast-forward only; local changes are kept).
-2. Finds Python 3.11+.
-3. Creates `.venv` and installs the dependencies and `Blue_engine`.
-4. Checks the OpenAlgo tree (`src\quant\openalgo_platform`, tracked by this repo).
-   If it is there, runs the safe upgrade (`scripts\ops\upgrade_openalgo.ps1`).
-   That upgrade refuses during market hours or while there are open positions,
-   and then the old version is kept. OpenAlgo is never cloned a second time:
-   a missing tree is an error, fixed by `git pull`.
-5. Creates `.env` from `.env.example` if missing.
-6. Starts the stack.
+`install.bat` is a thin shim. It creates `.venv` and calls **`scripts\ops\launch.py`**, the one launcher.
+The same launcher runs on Linux and Codespace. Each run:
+1. Updates the repo (fast-forward only; local changes are kept). Skipped by `--scheduled`.
+2. Checks Python 3.11+ and that the OpenAlgo tree is present (`src\quant\openalgo_platform`).
+3. Installs the dependencies into `.venv`, and runs the safe OpenAlgo upgrade (`upgrade_openalgo.ps1`).
+   The upgrade refuses during market hours or while there are open positions.
+4. Creates `.env` from `.env.example` if missing (never generates secrets).
+5. Creates the state folders (`backup_state.py --setup`) and syncs the dashboard keys into `_restored\.env`.
+6. Tells you if no owner account exists yet, then starts the stack. The engine is not started.
+
+Keys are entered in the dashboard, not in `.env` by hand:
+1. Open http://127.0.0.1:8050 and create the owner account on the setup page.
+2. Enroll 2FA for the owner.
+3. Enter the keys in the **Infrastructure** tabs (Broker, OpenAlgo, Screener, LLM). Each save needs the 2FA code.
+
+Other modes: `python scripts\ops\launch.py --scheduled` (start only), `--no-start` (install only),
+`--dry-run` (print the steps), `--stop` (stop everything).
 
 - Dashboard: http://127.0.0.1:8050
 - OpenAlgo: http://127.0.0.1:5000
-- Stop: `.venv\Scripts\python.exe scripts\ops\start_all.py --stop`
+- Stop: `.venv\Scripts\python.exe scripts\ops\launch.py --stop`
 
-Fill in `.env` with your keys before you connect a broker.
+Plan and status: [docs/IMPLEMENTATION_PLAN_2026-12-02_ONE_LAUNCHER.md](docs/IMPLEMENTATION_PLAN_2026-12-02_ONE_LAUNCHER.md).
+Not yet verified on a Windows PC (the Codespace path is verified).
 
 ## Ubuntu server (one command): `Servers/launch_ubuntu_server.sh`
 

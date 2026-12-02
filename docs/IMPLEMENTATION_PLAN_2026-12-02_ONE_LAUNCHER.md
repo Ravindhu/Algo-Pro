@@ -1,6 +1,6 @@
 # Implementation plan: one launcher, `.env` filled from the dashboard
 
-Status: IN PROGRESS (branch `feature/one-launcher-env-from-dashboard`)
+Status: IMPLEMENTED on branch `feature/one-launcher-env-from-dashboard`. Verified on the Codespace (install, stop, start, HTTP 200). Windows `install.bat` not yet run on a Windows PC.
 Date: 2026-12-02
 Written for: the owner, and agents who will run or review the install.
 
