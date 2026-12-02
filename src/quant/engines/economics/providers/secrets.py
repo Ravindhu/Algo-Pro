@@ -49,9 +49,25 @@ def _parse_env_file(path: Path) -> Dict[str, str]:
     return out
 
 
-@lru_cache(maxsize=None)
+def _file_stamps() -> tuple:
+    """(path, mtime) of each candidate .env, so an edit to a file is seen by a running process."""
+    stamps = []
+    for path in _ENV_CANDIDATES:
+        try:
+            stamps.append((str(path), path.stat().st_mtime_ns))
+        except OSError:
+            stamps.append((str(path), 0))
+    return tuple(stamps)
+
+
 def _file_env() -> Dict[str, str]:
-    """Merge the candidate .env files once (cached)."""
+    """Merge the candidate .env files. Re-read whenever one of them changes on disk."""
+    return _merged_env(_file_stamps())
+
+
+@lru_cache(maxsize=8)
+def _merged_env(_stamps: tuple) -> Dict[str, str]:
+    """Parse the candidate files for one set of modification times (cached per stamp)."""
     merged: Dict[str, str] = {}
     for path in _ENV_CANDIDATES:
         if path.is_file():
@@ -92,7 +108,7 @@ def redact(name: str, value: Optional[str]) -> str:
 
 def clear_cache() -> None:
     """Drop the parsed-.env cache (used by tests that mutate the environment)."""
-    _file_env.cache_clear()
+    _merged_env.cache_clear()
 
 
 __all__ = ["get_secret", "has_secret", "redact", "clear_cache"]
