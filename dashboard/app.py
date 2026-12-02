@@ -550,6 +550,7 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
                              "is_owner": accounts.is_owner(name, paths["users"]),
                              "avatar": f"/avatars/{name}.png" if name and accounts.avatar_file(name) else None,
                              "totp_enabled": accounts.totp_pending(name) if name else False,
+                             "needs_owner": not accounts.has_owner(paths["users"]),
                              "login_enabled": True})
 
     def cookie_secure(request: Request) -> bool:
@@ -634,6 +635,27 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         AuditLog(paths["audit"]).append("account_created", {"name": name[:32], "role": "viewer",
                                                             "actor": "signup:" + name[:32]})
         return JSONResponse({"created": name, "role": "viewer"})
+
+    @app.post("/api/account/bootstrap-owner")
+    async def account_bootstrap_owner(request: Request):
+        """First run only: create the owner account from the web page. Closed once any owner exists."""
+        if not session_secret():
+            return JSONResponse({"error": "owner setup is off: DASHBOARD_SESSION_SECRET is not set"},
+                                status_code=503)
+        body = await _json_body(request)
+        name = body.get("name") if isinstance(body, dict) else None
+        password = body.get("password") if isinstance(body, dict) else None
+        if not isinstance(name, str) or not isinstance(password, str):
+            return JSONResponse({"error": "name and password are required"}, status_code=422)
+        try:
+            accounts.bootstrap_owner(name, password, paths["users"])
+        except PermissionError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=403)
+        except ValueError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=422)
+        AuditLog(paths["audit"]).append("account_created", {"name": name[:32], "role": "owner",
+                                                            "actor": "bootstrap:" + name[:32]})
+        return JSONResponse({"created": name, "role": "owner"})
 
     @app.post("/api/account/forgot-password")
     async def account_forgot(request: Request):

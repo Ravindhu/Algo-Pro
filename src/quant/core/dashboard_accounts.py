@@ -79,6 +79,27 @@ def signup(name: str, password: str, path: Path = DEFAULT_USERS,
     create_user(name, password, path, now=now, role=VIEWER)
 
 
+_BOOTSTRAP_LOCK = threading.Lock()
+
+
+def has_owner(path: Path = DEFAULT_USERS) -> bool:
+    """True once any account has the owner role."""
+    return any(account_role(name, path) == OWNER for name in _read(path))
+
+
+def bootstrap_owner(name: str, password: str, path: Path = DEFAULT_USERS,
+                    now: Optional[float] = None) -> None:
+    """First-run only: create the single owner account. Refused once any owner exists.
+
+    The check and the write happen under one lock, so two simultaneous requests
+    cannot both create an owner.
+    """
+    with _BOOTSTRAP_LOCK:
+        if has_owner(path):
+            raise PermissionError("an owner account already exists")
+        create_user(name, password, path, now=now, role=OWNER)
+
+
 def issue_reset_token(name: str, path: Path = DEFAULT_USERS,
                       now: Optional[float] = None) -> Optional[str]:
     """Create a one-use password-reset token. Returns the RAW token.

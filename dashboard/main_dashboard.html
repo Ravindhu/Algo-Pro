@@ -324,6 +324,16 @@
         <button type="button" id="fp-reset" hidden>Set new password</button>
         <button type="button" id="fp-back">Back to sign in</button>
       </form>
+      <!-- first run only: shown while no owner account exists (server closes it after the first owner) -->
+      <button type="button" id="owner-tab" hidden>Sign up as owner</button>
+      <form id="ownerform" autocomplete="off" hidden>
+        <p class="d">First-run setup: this creates the owner account for this dashboard. It closes once an owner exists.</p>
+        <input id="own-name" placeholder="Owner account name" autocomplete="username">
+        <input id="own-pass" type="password" placeholder="Password (12+ chars)" autocomplete="new-password">
+        <input id="own-pass2" type="password" placeholder="Repeat password" autocomplete="new-password">
+        <button type="submit">Create owner account</button>
+        <button type="button" id="own-back">Back to sign in</button>
+      </form>
       <p id="acct-msg" class="d"></p>
   </section>
 </div>
@@ -1964,7 +1974,7 @@
     }
     if (!confirm("Clear " + f.name + " from .env?")) return;
     const res = await jpost("/api/credentials", { name: f.name, clear: true, totp_code: totp });
-    $("cr-msg").textContent = res.ok ? (f.name + ": " + res.j.reason) : describeFail(res);
+    $("cr-msg").textContent = res.ok ? (f.name + ": " + res.j.reason) : (res.j.reason || describeFail(res));
     if (res.ok) await loadCredentials();
   }
 
@@ -1977,7 +1987,7 @@
     }
     const res = await jpost("/api/credentials", { name: f.name, value: input.value, totp_code: totp });
     input.value = "";   // never keep the value on screen
-    $("cr-msg").textContent = res.ok ? (f.name + ": " + res.j.reason) : describeFail(res);
+    $("cr-msg").textContent = res.ok ? (f.name + ": " + res.j.reason) : (res.j.reason || describeFail(res));
     if (res.ok) await loadCredentials();   // the 2FA code stays in the box for the next field
   }
 
@@ -2062,6 +2072,8 @@
     window._signedIn = !!who;
     $("acctform").hidden = !!who;
     $("forgotform").hidden = true;
+    $("ownerform").hidden = true;
+    $("owner-tab").hidden = !(!who && res.j.needs_owner);
     $("acct-in").hidden = !who;
     $("prof-in").hidden = !who;
     $("prof-login").hidden = !!who;
@@ -2104,6 +2116,25 @@
   };
   $("acct-tab-forgot").onclick = () => showTab("fp");
   $("fp-back").onclick = () => showTab("in");
+  // First-run owner sign-up: the server refuses it once any owner exists.
+  $("owner-tab").onclick = () => {
+    $("acctform").hidden = true; $("forgotform").hidden = true; $("ownerform").hidden = false;
+    $("owner-tab").hidden = true; $("own-name").focus();
+  };
+  $("own-back").onclick = () => { $("ownerform").hidden = true; $("acctform").hidden = false; $("owner-tab").hidden = false; };
+  $("ownerform").onsubmit = async (e) => {
+    e.preventDefault();
+    const pass = $("own-pass").value;
+    if (pass !== $("own-pass2").value) { sMsg("acct-msg", "The two passwords do not match.", "r"); return; }
+    const res = await jpost("/api/account/bootstrap-owner", {name: $("own-name").value.trim(), password: pass});
+    $("own-pass").value = ""; $("own-pass2").value = "";
+    if (res.ok) {
+      sMsg("acct-msg", "Owner account " + res.j.created + " created. Sign in with it now.", "g");
+      $("ownerform").hidden = true; $("acctform").hidden = false; $("owner-tab").hidden = true;
+      $("acct-name").value = res.j.created;
+    } else sMsg("acct-msg", res.j.error || ("Failed (HTTP " + res.status + ")."), "r");
+    loadAccount();
+  };
   $("fp-request").onclick = async () => {
     const res = await jpost("/api/account/forgot-password", {name: $("fp-name").value.trim()});
     if (res.ok) {
@@ -2186,9 +2217,10 @@
   }
   document.querySelectorAll("#settabs [data-stab]").forEach(b => b.addEventListener("click", () => setSettingsTab(b.dataset.stab)));
 
-  // 2FA code box timer (owner request 2026-11-30): the code is valid for 1 minute after you start
-  // typing it. Then the code is cleared and the box is hidden until "Enter 2FA code" is pressed.
-  const CR_CODE_SECONDS = 60;
+  // 2FA code box timer (owner request 2026-11-30, extended by 5 min 2026-12-02): the code stays
+  // for 6 minutes after you start typing it. Then the code is cleared and the box is hidden until
+  // "Enter 2FA code" is pressed.
+  const CR_CODE_SECONDS = 6 * 60;
   let crCodeTimer = null;
   function crCodeStart() {
     if (crCodeTimer) return;
@@ -2196,14 +2228,15 @@
     crCodeTimer = setInterval(() => {
       const left = Math.ceil((end - Date.now()) / 1000);
       if (left <= 0) { crCodeExpire(); return; }
-      $("cr-timer").textContent = "Code clears in 0:" + String(left).padStart(2, "0");
+      const mm = Math.floor(left / 60), ss = left % 60;
+      $("cr-timer").textContent = "Code clears in " + mm + ":" + String(ss).padStart(2, "0");
     }, 250);
   }
   function crCodeExpire() {
     clearInterval(crCodeTimer); crCodeTimer = null;
     $("cr-totp").value = "";
     $("cr-totp").hidden = true; $("cr-label").hidden = true;
-    $("cr-timer").textContent = "2FA code cleared after 1 minute.";
+    $("cr-timer").textContent = "2FA code cleared after 6 minutes.";
     $("cr-show").hidden = false;
   }
   $("cr-totp").addEventListener("input", crCodeStart);
