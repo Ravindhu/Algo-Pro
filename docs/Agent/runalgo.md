@@ -132,6 +132,8 @@ overwritten. The Ubuntu launcher does not run setup, so on Ubuntu run the comman
 Daily backup (once per PC): `scripts\ops\register_backup_job.ps1` schedules `MTS - daily backup` at 15:45. Backups go to `E:\Algopro-restore\<YYYYMMDD-HHMMSS>\`, and the last 30 are kept. Log: `Temp\run\backup.log`.
 
 Backup now: `.venv\Scripts\python.exe scripts\ops\backup_state.py`
+Trade history only (small and fast; audit and ledger files under `data\`, no secrets): `.venv\Scripts\python.exe scripts\ops\backup_state.py --history-only`. Add `--if-due 24` to skip the run when a backup from the last 24 hours exists.
+Backup folder: `--dest` if given; else the `ALGOPRO_BACKUP_DIR` environment variable; else `E:\Algopro-restore` on Windows, or `~/algopro-restore` on Ubuntu and Codespaces. On Ubuntu and Codespaces the backup is in the home folder, which is temporary in a Codespace, so copy it to a private place off the machine.
 Restore: stop the stack (`--stop`), then `.venv\Scripts\python.exe scripts\ops\backup_state.py --restore E:\Algopro-restore\<folder>`. The current state is first saved to `pre-restore-<stamp>`.
 Stop the daily backup: `scripts\ops\register_backup_job.ps1 -Remove`
 
