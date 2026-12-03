@@ -558,9 +558,33 @@ def load_pids() -> Dict[str, int]:
         return {}
 
 
+def stop_openalgo_container() -> bool:
+    """Stop the OpenAlgo Docker container that start_openalgo() brought up.
+
+    `docker compose stop`, not `down`: the containers and their volumes are kept, so the
+    next start is the same as a restart. Only runs when the daemon answers and the compose
+    project has a running container. Returns True when a container was stopped.
+    """
+    if not docker_available() or not (OPENALGO_DIR / "docker-compose.yaml").is_file():
+        return False
+    try:
+        running = subprocess.run(
+            ["docker", "compose", "ps", "-q", "--status", "running"],
+            cwd=str(OPENALGO_DIR), capture_output=True, text=True, timeout=60)
+        if running.returncode != 0 or not running.stdout.strip():
+            return False
+        rc = subprocess.call(["docker", "compose", "stop"], cwd=str(OPENALGO_DIR), timeout=180)
+    except (subprocess.SubprocessError, OSError):
+        return False
+    return rc == 0
+
+
 def stop_all() -> int:
     step("STOP", "stopping the local stack")
     stopped = 0
+    if stop_openalgo_container():
+        ok("stopped openalgo container (docker compose stop)")
+        stopped += 1
     for name, pid in load_pids().items():
         if kill_tree(pid):
             ok(f"stopped {name} (pid {pid})")
