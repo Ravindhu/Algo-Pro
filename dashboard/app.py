@@ -950,6 +950,8 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
                     result = auth.login_openalgo(result)
                 if result.ok:
                     result = auth.login_broker(result)
+                if result.ok:
+                    result = auth.sync_api_key(result)  # Phase D (2026-12-03): keep OPENALGO_API_KEY current
             except Exception as exc:  # never show the exception text: it may carry a URL or detail
                 result.ok = False
                 result.reason = f"OpenAlgo login error ({type(exc).__name__})"
@@ -967,6 +969,16 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         response.set_cookie(OPENALGO_COOKIE_NAME, value, path="/", httponly=True, samesite="lax")
         return response
 
+    @app.get("/api/readiness")
+    def readiness_route(request: Request):
+        """Owner only, read-only: the ready-to-start-engine checks (Phase E). Names only, no values."""
+        denied = owner_denied(request)
+        if denied is not None:
+            return denied
+        from quant.core.autostart import OPENALGO_BASE_URL
+        from quant.core.readiness import readiness_report
+        return JSONResponse(readiness_report(OPENALGO_BASE_URL))
+
     @app.post("/api/engine/start")
     async def engine_start(request: Request):
         """Button: start the bot. Broker login already happened at dashboard sign-in.
@@ -982,6 +994,16 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         mode = str(body.get("mode") or "paper").strip().lower()
         if mode not in ("paper", "live", "analyze"):
             return JSONResponse({"error": f"mode must be paper or live, got {mode!r}"}, status_code=422)
+        if mode in ("analyze", "live"):
+            # Phase E (2026-12-03): analyze and live need the whole setup. Paper is not gated.
+            from quant.core.autostart import OPENALGO_BASE_URL
+            from quant.core.readiness import readiness_report
+            report = readiness_report(OPENALGO_BASE_URL)
+            if not report["ready"]:
+                AuditLog(paths["audit"]).append("engine_start_refused_not_ready",
+                                                {"mode": mode, "failing": report["failing"], "actor": ACTOR})
+                return JSONResponse({"error": "not ready to start: " + ", ".join(report["failing"])},
+                                    status_code=409)
         kill_active = KillSwitch(paths["kill"]).active
         ok, message, pid = engine_control.request_manual_start(kill_active=kill_active, mode=mode)
         AuditLog(paths["audit"]).append("engine_start_requested", {"accepted": ok, "message": message,

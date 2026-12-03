@@ -42,3 +42,18 @@ def openalgo_needs_signup(base_url: str, *, timeout: float = 3.0, opener: Option
         return exc.code in _REDIRECT_CODES and location.rstrip("/").endswith(SETUP_PATH)
     except Exception:  # noqa: BLE001 - not running / network: never claim "needs signup"
         return False
+
+
+def openalgo_reachable(base_url: str, *, timeout: float = 3.0, opener: Optional[Any] = None) -> bool:
+    """True when OpenAlgo answers on its port at all (any HTTP status, redirect or not).
+
+    Phase E (2026-12-03). A refused or timed-out connection is False. Read only.
+    """
+    op = opener if opener is not None else urllib.request.build_opener(_NoRedirect)
+    try:
+        op.open(base_url.rstrip("/") + "/login", timeout=timeout)
+        return True
+    except urllib.error.HTTPError:
+        return True  # it answered (for example a redirect); that is enough for "running"
+    except Exception:  # noqa: BLE001 - not running / network
+        return False
