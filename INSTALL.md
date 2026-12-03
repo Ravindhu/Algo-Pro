@@ -16,8 +16,8 @@ The same launcher runs on Linux and Codespace. Each run:
 2. Checks Python 3.11+ and that the OpenAlgo tree is present (`src\quant\openalgo_platform`).
 3. Installs the dependencies into `.venv`, and runs the safe OpenAlgo upgrade (`upgrade_openalgo.ps1`).
    The upgrade refuses during market hours or while there are open positions.
-4. Creates `.env` from `.env.example` if missing (never generates secrets).
-5. Creates the state folders (`backup_state.py --setup`) and syncs the dashboard keys into `_restored\.env`.
+4. Creates `.env` from `.env.example` if missing. The new file holds no real values until you enter them in the dashboard.
+5. Creates the state folders (`backup_state.py --setup`) and syncs the dashboard keys into `_restored\.env`. On the first install only (no OpenAlgo database yet), it also adds OpenAlgo's required keys to `_restored\.env`, with newly generated random values for the secret keys. Existing values are never changed.
 6. Tells you if no owner account exists yet, then starts the stack. The engine is not started.
 
 Keys are entered in the dashboard, not in `.env` by hand:
@@ -126,9 +126,10 @@ It creates:
 
 It never overwrites an existing file, so running it again is safe.
 
-Screener.in login goes in the repo `.env` (not `_restored/.env`): `SCREENER_USERNAME`,
-`SCREENER_PASSWORD` and `URL_SCREENER_DOT_IN` (the screen's `/screens/<id>/<slug>` link). Check the
-values before the first start; the screen is read with them.
+Screener.in login is entered in the dashboard, in the **Screener** tab: `SCREENER_USERNAME`,
+`SCREENER_PASSWORD` and `URL_SCREENER_DOT_IN` (the screen's `/screens/<id>/<slug>` link). The dashboard
+saves them to the repo `.env` for you (not `_restored/.env`), so you never edit `.env` by hand.
+Check the values before the first start; the screen is read with them.
 
 Set the sources on the dashboard: in the Screener stocks panel, **M** and **A**
 choose the source, and the input box adds manual symbols. The bot applies the
