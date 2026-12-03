@@ -159,6 +159,7 @@ class LiveStops:
 
 from quant.execution.buyer_vwap import BuyerVwapBook  # noqa: E402
 from quant.execution.peg_verify import BidVerifier, VerifyConfig  # noqa: E402
+from quant.execution.depth_stream import DepthCache, DepthProvider  # noqa: E402
 
 
 def _live_sender(client, cfg, sandbox: bool = False):
@@ -241,6 +242,10 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
     peg_verifier = BidVerifier(VerifyConfig(
         window_seconds=cfg.peg_verify_window_seconds, dwell_seconds=cfg.peg_dwell_seconds,
         absorb_ratio=cfg.peg_absorb_ratio, max_pull_ratio=cfg.peg_max_pull_ratio))
+    # Depth cache (wrapper, 2026-12-03): fed by a persistent mStock subscription when one is connected.
+    # Until then the provider returns the same REST reply as before.
+    depth_cache = DepthCache()
+    depth_source = DepthProvider(depth_cache, lambda sym: readonly.depth(api_key, sym, "NSE"))
     # Depth samples run on a small pool, off the 1 s loop. OpenAlgo's depth call can wait up to
     # its 10 s timeout per symbol (mstock answers the snap quote on its own WebSocket), and
     # done inline it stalled the loop, the peg slicer and the stop checks for 30 s per tick.
@@ -252,7 +257,7 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
 
     def _sample_depth(sym, ts):
         try:
-            peg_verifier.observe(sym, ts, readonly.depth(api_key, sym, "NSE"),
+            peg_verifier.observe(sym, ts, depth_source(sym),
                                  readonly.quotes(api_key, sym, "NSE"))
         except Exception as exc:  # noqa: BLE001 - one symbol must not stop the others
             with depth_lock:
@@ -285,7 +290,7 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
         cfg=cfg,
         vwap_provider=vwap_book.vwap,
         buyer_share_provider=vwap_book.buyer_share,
-        depth_provider=lambda sym: readonly.depth(api_key, sym, "NSE"),
+        depth_provider=depth_source,
         quote_provider=lambda sym, exchange: readonly.quotes(api_key, sym, exchange),  # slice 2: exchange choice
         peg_verifier=peg_verifier,
         vwap_tick=vwap_tick if cfg.pov_mode == "peg_band_buyer" else None,
