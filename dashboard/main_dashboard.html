@@ -782,6 +782,7 @@
 
       <section class="sec" data-spanel="openalgo" hidden>
         <h2 class="sechead">OpenAlgo</h2>
+        <p class="d">Enter the same OpenAlgo username and password you chose on OpenAlgo's signup page (first run only). The OPENALGO button then logs in with the saved values.</p>
         <div id="cr-openalgo"></div>
       </section>
 
@@ -2214,6 +2215,7 @@
     }
     for (const sec of document.querySelectorAll("[data-spanel]")) sec.hidden = sec.dataset.spanel !== name;
     $("cr-2fa").hidden = name === "account";
+    if (name !== "account") loadCredentials();  // 2026-12-03: show the saved values as they are now
   }
   document.querySelectorAll("#settabs [data-stab]").forEach(b => b.addEventListener("click", () => setSettingsTab(b.dataset.stab)));
 

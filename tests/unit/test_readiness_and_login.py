@@ -98,3 +98,13 @@ def test_readiness_route_answers_owner_with_names_only(tmp_path, monkeypatch):
     body = r.json()
     assert body["ready"] is False and body["failing"][0] == "openalgo_running"
     assert all(set(c) == {"name", "ok", "reason"} for c in body["checks"])
+
+
+def test_settings_tab_reloads_credentials_and_openalgo_tab_explains_login():
+    # 2026-12-03: the OpenAlgo block must show the saved values as they are now, and say which
+    # username and password to enter (the ones chosen on OpenAlgo's signup page).
+    html = (ROOT / "dashboard" / "main_dashboard.html").read_text(encoding="utf-8")
+    start = html.index("function setSettingsTab(name)")
+    body = html[start:html.index("setSettingsTab(b.dataset.stab)", start)]
+    assert 'if (name !== "account") loadCredentials();' in body
+    assert "same OpenAlgo username and password" in html
