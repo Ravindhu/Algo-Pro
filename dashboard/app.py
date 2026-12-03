@@ -924,7 +924,7 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         from starlette.concurrency import run_in_threadpool
         from fastapi.responses import RedirectResponse
         from quant.core.autostart import (OPENALGO_BASE_URL, OPENALGO_COOKIE_NAME,
-                                          OPENALGO_DASHBOARD_URL, openalgo_handoff_cookie)
+                                          openalgo_dashboard_url, openalgo_handoff_cookie)
         from quant.engines.core.broker_auth import AuthResult, BrokerAuth
 
         # Phase B (2026-12-03): first run only. OpenAlgo has no user yet, so send the owner to its
@@ -965,7 +965,12 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         AuditLog(paths["audit"]).append("openalgo_handoff", {"ok": ok, "reason": reason, "actor": actor})
         if not ok:
             return JSONResponse({"error": reason}, status_code=502)
-        response = RedirectResponse(OPENALGO_DASHBOARD_URL, status_code=303)
+        # Send the browser to OpenAlgo on the same host it used for this dashboard (localhost on
+        # Windows/Ubuntu, the forwarded name-5000 address in a Codespace). Fixed 127.0.0.1 is only
+        # reachable on the machine that runs the browser.
+        scheme = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0].strip()
+        target = openalgo_dashboard_url(request.headers.get("host"), scheme or "http")
+        response = RedirectResponse(target, status_code=303)
         response.set_cookie(OPENALGO_COOKIE_NAME, value, path="/", httponly=True, samesite="lax")
         return response
 
