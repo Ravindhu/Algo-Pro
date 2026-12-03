@@ -53,8 +53,9 @@ Sandbox (analyze) mode: when OpenAlgo confirms the analyzer is ON, a quote with 
 limits uses the NSE maximum band (20%), labelled `sandbox_default`. This never applies when the
 analyzer is OFF or its state is unknown. ASM/GSM is never relaxed.
 
-Screener.in login: `SCREENER_USERNAME`, `SCREENER_PASSWORD` and `URL_SCREENER_DOT_IN` in the repo `.env`
-(not `_restored\.env`). The session is reused for 24 hours. Never print or commit these values.
+Screener.in login: enter `SCREENER_USERNAME`, `SCREENER_PASSWORD` and `URL_SCREENER_DOT_IN` in the dashboard's
+**Screener** tab. The dashboard saves them to the repo `.env` (not `_restored\.env`); do not edit `.env` by hand.
+The session is reused for 24 hours. Never print or commit these values.
 
 ## 2. Stop
 
