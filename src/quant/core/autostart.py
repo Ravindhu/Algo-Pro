@@ -23,6 +23,25 @@ def dashboard_command(python: Union[str, Path], app: Union[str, Path]) -> List[s
 OPENALGO_BASE_URL = "http://127.0.0.1:5000"
 OPENALGO_DASHBOARD_URL = "http://127.0.0.1:5000/dashboard"
 OPENALGO_COOKIE_NAME = "session"  # OpenAlgo's Flask session cookie (SESSION_COOKIE_NAME default)
+OPENALGO_PORT = 5000
+DASHBOARD_FORWARD_PORT_TAG = f"-{DASHBOARD_PORT}."  # Codespace forwarded host: name-8050.app.github.dev
+
+
+def openalgo_dashboard_url(host_header: Optional[str], scheme: str = "http") -> str:
+    """The OpenAlgo dashboard address on the same host the owner used for the dashboard.
+
+    Windows and Ubuntu: the owner opened localhost:8050 or 127.0.0.1:8050, so OpenAlgo is at the
+    same host on port 5000. Codespace: the dashboard is at name-8050.<domain>, so OpenAlgo is at
+    name-5000.<domain> (open that port in the Codespace's Ports tab). No host header falls back
+    to OPENALGO_DASHBOARD_URL.
+    """
+    host = str(host_header or "").strip()
+    if not host:
+        return OPENALGO_DASHBOARD_URL
+    if DASHBOARD_FORWARD_PORT_TAG in host:
+        return f"{scheme}://{host.replace(DASHBOARD_FORWARD_PORT_TAG, f'-{OPENALGO_PORT}.', 1)}/dashboard"
+    hostname = host.rsplit(":", 1)[0] if host.rsplit(":", 1)[-1].isdigit() else host
+    return f"{scheme}://{hostname}:{OPENALGO_PORT}/dashboard"
 
 
 def openalgo_handoff_cookie(jar: Any) -> Optional[str]:
