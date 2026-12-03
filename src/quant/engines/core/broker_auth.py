@@ -130,6 +130,8 @@ LOGIN_PATHS = {
     "csrf_token": "/auth/csrf-token",
     "session_status": "/auth/session-status",
     "broker_chooser": "/broker",
+    # Select Broker: records the pending broker login this browser session needs (2026-12-03).
+    "broker_start": "/auth/broker/login",
     # AUDIT (live, 2026-10-26): brlogin_bp is registered WITHOUT a url_prefix
     # (app.py:308), so its ``/<broker>/callback`` sits at the ROOT -
     # ``/mstock/callback``, not ``/auth/broker/mstock/callback`` (404). The
@@ -426,8 +428,9 @@ class OpenAlgoSession:
                   headers: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
         return self._request(path, form=form, headers=headers)
 
-    def post_json(self, path: str, body: Mapping[str, Any]) -> Dict[str, Any]:
-        return self._request(path, json_body=body)
+    def post_json(self, path: str, body: Mapping[str, Any],
+                  headers: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
+        return self._request(path, json_body=body, headers=headers)
 
     def reachable(self) -> bool:
         result = self.get("/")
@@ -597,12 +600,31 @@ class BrokerAuth:
             # Wait for the next window rather than send a dying code.
             time.sleep(remaining + 1)
 
+        headers = {}
+        csrf = self._csrf_token()
+        if csrf:
+            headers["X-CSRFToken"] = csrf
+
+        # OpenAlgo accepts the broker's answer only for a login started in THIS browser session
+        # (Select Broker = POST /auth/broker/login). Without this step the callback is refused
+        # with "This broker login was not started from OpenAlgo" (live, 2026-12-03).
+        started = self.session.post_json(LOGIN_PATHS["broker_start"], {"broker": broker}, headers=headers)
+        start_body = started.get("body") or {}
+        if not (started.get("ok") and str(start_body.get("status") or "") == "success"):
+            result.ok = False
+            result.leg = "broker"
+            cause = (start_body.get("message") or started.get("error") or "not accepted")
+            status = started.get("status") or 0
+            where = f" (HTTP {status})" if status else ""
+            result.reason = f"broker login could not be started{where}: {cause}"
+            result.add("broker_start", False, f"{cause}{where}")
+            return result
+        result.add("broker_start", True, "pending login recorded")
+
+        # The code is computed after the start, so it is still inside its 30 s window.
         code = totp_now(self.credentials.broker_totp_secret)
         path = LOGIN_PATHS["broker_callback"].format(broker=broker)
         form = self.credentials.broker_form(broker, code)
-        headers = {}
-        if self._csrf_token():
-            headers["X-CSRFToken"] = self._csrf_token()
         response = self.session.post_form(path, form, headers=headers)
         body = response.get("body") or {}
         ok = bool(response.get("ok")) and str(body.get("status") or "") != "error"
