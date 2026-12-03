@@ -1,7 +1,7 @@
 # Implementation plan: automatic OpenAlgo and broker login (2026-12-03)
 
-Status: PLAN ONLY. No code changed yet. Owner answers (2026-12-03): broker 2FA is TOTP, the
-TOTP secret may be stored encrypted on the machine, and the owner approves the plan first.
+Status: PLAN ONLY. No code changed yet. Owner answers (2026-12-03): broker 2FA is TOTP (mStock
+provides TOTP); the TOTP secret is saved in `.env` itself, as in the 2026-11-30 decision.
 
 ## 1. Goal (owner's words, simplified)
 
@@ -29,11 +29,9 @@ TOTP secret may be stored encrypted on the machine, and the owner approves the p
 
 ## 3. Decisions to settle before coding
 
-- **D1. Where the TOTP secret lives (conflict).** Owner decision 2026-11-30 kept broker
-  credentials in `.env`. Owner answer 2026-12-03 says the TOTP secret may be stored encrypted.
-  Proposal: store the TOTP secret only in an encrypted file (`data/secrets.enc`), keyed from the
-  owner's login secret, and keep the rest in `.env`. Owner must confirm this overrides the 11-30 decision
-  for the TOTP secret only.
+- **D1. Where the TOTP secret lives. RESOLVED 2026-12-03:** saved in `.env`, same as the other
+  broker credentials (2026-11-30 decision kept). No encrypted file. The owner accepts the
+  plain-text risk in section 6.
 - **D2. Signup page.** OpenAlgo's signup is shown once, on the first OpenAlgo open, when no
   OpenAlgo user exists. After that the button always goes to login.
 - **D3. If broker TOTP login fails** (wrong secret, broker refuses automation, mStock 401):
@@ -42,9 +40,10 @@ TOTP secret may be stored encrypted on the machine, and the owner approves the p
 
 ## 4. Phases
 
-**Phase A - Secret storage (D1).** Add a `BROKER_TOTP_SECRET` entry to the dashboard Broker
-tab with a write-only field. Store it encrypted. The log, audit row, API response and
-error text never contain the value. Tests: round trip; log scan finds no secret.
+**Phase A - Secret entry (D1).** Add a `BROKER_TOTP_SECRET` field to the dashboard Broker tab,
+written to `.env` through the existing credential save. The field is write-only: the page never
+shows the saved value. The log, audit row, API response and error text never contain it.
+Tests: value written to `.env` only; API response and audit row contain no secret; log scan finds no secret.
 
 **Phase B - First-run guided signup.** When no OpenAlgo user exists, the OpenAlgo button opens
 OpenAlgo's signup page, then the broker login page. After the first success the flag is
@@ -85,8 +84,9 @@ Ubuntu server. Each run is recorded in the plan doc. Windows is not verified yet
 - Some brokers do not allow automated TOTP logins. The broker's terms must be checked before
   Phase C ships.
 - mStock sessions have returned 401 before (see the project notes). Phase E must surface this, not hide it.
-- Storing a TOTP seed on disk is a real risk. D1 limits it to one encrypted secret. A stolen
-  laptop would still expose it if the owner's login is weak.
+- The TOTP seed is stored in plain text in `.env` (owner decision D1). Anyone who can read the
+  machine's files can generate broker codes. Mitigation: keep `.env` git-ignored and file-permission
+  restricted (already set on Linux by the launcher; Windows ACL to be checked in Phase F).
 
 ## 7. Done means
 
