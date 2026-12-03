@@ -165,3 +165,10 @@ def test_result_never_contains_the_value(env):
     ok, reason = cu.update("BROKER_PASSWORD", secret_value, owner="owner", totp_code=_code(),
                            users_path=env["users"], files={"BROKER_PASSWORD": env["restored"]})
     assert secret_value not in reason
+
+
+def test_totp_seed_preview_shows_no_characters():
+    """2026-12-03 (auto-login Phase A): a saved TOTP seed is never partly shown on the dashboard."""
+    import quant.core.credential_update as cu
+    assert cu.preview_of("JBSWY3DPEHPK3PXP", "totp") == ""
+    assert cu.preview_of("", "totp") == ""

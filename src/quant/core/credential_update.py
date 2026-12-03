@@ -85,6 +85,10 @@ def preview_of(value: str, kind: str) -> str:
     """What the dashboard may show for a value. Never the full secret."""
     if kind in ("url", "model"):
         return value
+    if kind == "totp":
+        # 2026-12-03 (auto-login Phase A): a TOTP seed is a live login factor. Show no characters
+        # at all; the status still reports the field as set.
+        return ""
     if len(value) <= PREVIEW_CHARS:
         return "*" * len(value)
     return value[:PREVIEW_CHARS] + "…"
