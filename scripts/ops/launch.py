@@ -16,7 +16,9 @@ Rules:
 * Idempotent. Re-running installs what is missing and changes nothing else.
 * Never places orders and never starts the trading engine (`start_all.py --engine` is an owner decision).
 * Never reads, prints or logs a secret value. Child scripts print key NAMES only.
-* Never generates `_restored/.env`. The owner's keys come from the dashboard or the original .env.
+* Does not write the owner's broker or OpenAlgo keys by hand. Those come from the dashboard or the original .env.
+  On the first install only (no OpenAlgo database yet), the credential sync adds OpenAlgo's required
+  keys to `_restored/.env`, with random values for the secret keys. Existing values are never changed.
 * Windows keeps the safety gates in `upgrade_openalgo.ps1` (market hours, open positions).
 
 Plan: docs/IMPLEMENTATION_PLAN_2026-12-02_ONE_LAUNCHER.md

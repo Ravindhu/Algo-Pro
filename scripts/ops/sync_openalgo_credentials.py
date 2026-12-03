@@ -10,8 +10,10 @@ Rules:
 * Direction is repo `.env` -> `_restored/.env`. A key that is empty in the repo `.env` is skipped,
   so an empty field never wipes a value OpenAlgo already has.
 * Values are never printed or logged. The output lists key NAMES only.
-* Does not create secrets that are not already in the repo `.env`. It does not touch APP_KEY,
-  API_KEY_PEPPER or the database settings.
+* Copies only the broker and OpenAlgo login names from the repo `.env`. Separately, on the first
+  install only (no OpenAlgo database yet), it adds the keys OpenAlgo needs to boot to `_restored/.env`
+  and generates fresh random values for APP_KEY, API_KEY_PEPPER and FERNET_SALT. Existing values are
+  never changed, and nothing is generated once a database exists.
 
 Run: python scripts/ops/sync_openalgo_credentials.py            (sync now)
      python scripts/ops/sync_openalgo_credentials.py --dry-run  (show what would change)

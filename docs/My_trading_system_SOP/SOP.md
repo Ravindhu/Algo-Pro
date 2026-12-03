@@ -1455,7 +1455,8 @@ gated (no real order leaves the machine).
 
 ### 24.6b Session is refreshed ONCE per day, then reused (2026-11-26)
 - **Every screener value comes from the repository `.env`. Nothing else.** No prompt, no
-  CLI argument, no hard-coded credential, no default password. The two lines to fill are:
+  CLI argument, no hard-coded credential, no default password. Enter them in the dashboard's
+  **Screener** tab; the dashboard saves them to `.env`, so do not edit `.env` by hand. The values are:
   ```
   SCREENER_USERNAME=your screener.in login (email)
   SCREENER_PASSWORD=your screener.in password
