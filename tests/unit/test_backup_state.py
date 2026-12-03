@@ -98,3 +98,45 @@ def test_restore_round_trip_and_saves_current_state(root, tmp_path):
     assert (root / "_restored" / ".env").read_text(encoding="utf-8") == "FERNET_SALT='x'\n"
     assert safety.name.startswith("pre-restore-")
     assert (safety / "_restored" / ".env").read_text(encoding="utf-8") == "CHANGED=1\n"
+
+
+# ---------------------------------------------------------------- trade-history mode (2026-12-03)
+def _history_root(tmp_path):
+    r = tmp_path / "hist_repo"
+    (r / "data" / "paper").mkdir(parents=True)
+    (r / "data" / "paper" / "audit.jsonl").write_text('{"kind":"a"}\n{"kind":"b"}\n{"kind":"c', encoding="utf-8")
+    (r / "data" / "paper" / "ledger.jsonl").write_text('{"fill":1}\n', encoding="utf-8")
+    (r / "data" / "screener_cache.json").write_text("{}", encoding="utf-8")
+    (r / "_restored").mkdir()
+    (r / "_restored" / ".env").write_text("SECRET='x'\n", encoding="utf-8")
+    return r
+
+
+def test_history_only_copies_audit_and_ledger_and_trims_partial_line(tmp_path):
+    r = _history_root(tmp_path)
+    dest = tmp_path / "dest"
+    target = bs.backup(r, dest, now=datetime(2026, 12, 3, 9, 0, 0), history_only=True)
+    assert (target / "data" / "paper" / "ledger.jsonl").exists()
+    assert not (target / "data" / "screener_cache.json").exists()   # caches are not history
+    assert not (target / "_restored").exists()                      # secrets never in history mode
+    # the half-written last line of the audit file is dropped, the complete lines kept
+    lines = (target / "data" / "paper" / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+    assert lines == ['{"kind":"a"}', '{"kind":"b"}']
+    manifest = json.loads((target / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["history_only"] is True
+
+
+def test_is_due_true_when_no_backup_and_false_when_recent(tmp_path):
+    dest = tmp_path / "dest"
+    assert bs.is_due(dest, 24, now=datetime(2026, 12, 3, 9, 0, 0)) is True
+    dest.mkdir()
+    (dest / "20261203-080000").mkdir()
+    assert bs.is_due(dest, 24, now=datetime(2026, 12, 3, 9, 0, 0)) is False       # 1 h old
+    assert bs.is_due(dest, 24, now=datetime(2026, 12, 4, 9, 0, 0)) is True        # 25 h old
+
+
+def test_default_dest_uses_env_override(monkeypatch, tmp_path):
+    monkeypatch.setenv("ALGOPRO_BACKUP_DIR", str(tmp_path / "custom"))
+    assert bs.default_dest() == tmp_path / "custom"
+    monkeypatch.delenv("ALGOPRO_BACKUP_DIR")
+    assert bs.default_dest().name in ("algopro-restore", "Algopro-restore")

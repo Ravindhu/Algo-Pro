@@ -10,8 +10,11 @@ WHAT IS STATE (all git-ignored; never committed)
 USAGE
   python scripts/ops/backup_state.py --setup              create missing folders and README templates
                                                           (never creates a .env or any secret)
-  python scripts/ops/backup_state.py                      back up now to E:\Algopro-restore
+  python scripts/ops/backup_state.py                      back up now (full state)
+  python scripts/ops/backup_state.py --history-only       trade history only: audit + ledger files
+  python scripts/ops/backup_state.py --history-only --if-due 24   scheduled: skip if backed up in last 24 h
   python scripts/ops/backup_state.py --dest D:\\elsewhere   another backup folder
+  (default folder: ALGOPRO_BACKUP_DIR if set; else E:\\Algopro-restore on Windows; else ~/algopro-restore)
   python scripts/ops/backup_state.py --keep 30            dated backups to keep (default 30)
   python scripts/ops/backup_state.py --restore <folder>   copy a backup back (stop the stack first)
 
@@ -28,18 +31,30 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import os
 import re
 import shutil
 import socket
 import sqlite3
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Iterable, List, Optional
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-DEFAULT_DEST = Path(r"E:\Algopro-restore")
 DEFAULT_KEEP = 30
+#: Trade history files: the hash-chained audit trail and the trade ledger, anywhere under data/.
+HISTORY_NAMES = ("audit.jsonl", "ledger.jsonl")
+
+
+def default_dest() -> Path:
+    """Backup folder: ALGOPRO_BACKUP_DIR if set, else E:\\Algopro-restore on Windows, else ~/algopro-restore."""
+    env = os.environ.get("ALGOPRO_BACKUP_DIR")
+    if env:
+        return Path(env)
+    if sys.platform.startswith("win"):
+        return Path(r"E:\Algopro-restore")
+    return Path.home() / "algopro-restore"
 STAMP_RE = re.compile(r"^\d{8}-\d{6}$")
 SERVICE_PORTS = (5000, 8050, 8765)  # OpenAlgo, dashboard, WebSocket proxy
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
@@ -144,8 +159,31 @@ def prune_pre_restore(dest_root: Path, keep: int) -> List[str]:
     return [p.name for p in doomed]
 
 
+def _trim_partial_line(path: Path) -> None:
+    """Drop a half-written last line. The bot may be appending while the copy runs."""
+    data = path.read_bytes()
+    if data and not data.endswith(b"\n"):
+        cut = data.rfind(b"\n")
+        path.write_bytes(data[:cut + 1] if cut >= 0 else b"")
+
+
+def _copy_history(data: Path, dst: Path) -> List[str]:
+    """Copy only the audit and ledger files under data/, keeping their folder layout."""
+    copied: List[str] = []
+    if not data.exists():
+        return copied
+    for src in sorted(data.rglob("*")):
+        if src.is_file() and src.name in HISTORY_NAMES:
+            rel = src.relative_to(data)
+            (dst / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst / rel)
+            _trim_partial_line(dst / rel)
+            copied.append(str(rel))
+    return copied
+
+
 def backup(root: Path, dest_root: Path, keep: int = DEFAULT_KEEP,
-           now: Optional[datetime] = None) -> Path:
+           now: Optional[datetime] = None, history_only: bool = False) -> Path:
     p = paths(root)
     stamp = (now or datetime.now()).strftime("%Y%m%d-%H%M%S")
     target = dest_root / stamp
@@ -154,6 +192,19 @@ def backup(root: Path, dest_root: Path, keep: int = DEFAULT_KEEP,
         target = dest_root / f"{stamp}-{n}"
         n += 1
     target.mkdir(parents=True)
+    if history_only:
+        history = _copy_history(p["data"], target / "data")
+        manifest = {
+            "created": datetime.now().isoformat(timespec="seconds"),
+            "root": str(root.name),
+            "history_only": True,
+            "counts": {"data": len(history)},
+            "files": {"data": history},
+        }
+        (target / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        removed = prune(dest_root, keep)
+        _log(root, f"backup(history): {target} counts={manifest['counts']} pruned={len(removed)}")
+        return target
     files: dict = {}
     files["_restored"] = _copy_tree_if_present(p["restored"], target / "_restored")
     files["data"] = _copy_tree_if_present(p["data"], target / "data")
@@ -179,6 +230,20 @@ def backup(root: Path, dest_root: Path, keep: int = DEFAULT_KEEP,
     removed = prune(dest_root, keep)
     _log(root, f"backup: {target} counts={manifest['counts']} pruned={len(removed)}")
     return target
+
+
+def is_due(dest_root: Path, hours: float, now: Optional[datetime] = None) -> bool:
+    """True when no dated backup exists, or the newest one is at least `hours` old."""
+    if not dest_root.exists():
+        return True
+    stamps = []
+    for p in dest_root.iterdir():
+        if p.is_dir() and STAMP_RE.match(p.name[:15]):
+            with contextlib.suppress(ValueError):
+                stamps.append(datetime.strptime(p.name[:15], "%Y%m%d-%H%M%S"))
+    if not stamps:
+        return True
+    return (now or datetime.now()) - max(stamps) >= timedelta(hours=hours)
 
 
 # ---------------------------------------------------------------- restore
@@ -220,9 +285,15 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="Set up, back up and restore the local trading state.")
     ap.add_argument("--setup", action="store_true", help="create missing folders and templates")
     ap.add_argument("--restore", type=Path, metavar="FOLDER", help="restore from a backup folder")
-    ap.add_argument("--dest", type=Path, default=DEFAULT_DEST, help="backup root (default E:\\Algopro-restore)")
+    ap.add_argument("--dest", type=Path, default=None,
+                    help="backup root (default: ALGOPRO_BACKUP_DIR, else E:\\Algopro-restore on Windows, else ~/algopro-restore)")
     ap.add_argument("--keep", type=int, default=DEFAULT_KEEP, help="dated backups to keep (default 30)")
+    ap.add_argument("--history-only", action="store_true",
+                    help="back up only the audit and ledger files under data/ (small, fast)")
+    ap.add_argument("--if-due", type=float, metavar="HOURS", default=None,
+                    help="skip unless the newest backup is at least HOURS old (for scheduled runs)")
     args = ap.parse_args(list(argv) if argv is not None else None)
+    dest = args.dest or default_dest()
 
     if args.setup:
         report = setup(ROOT)
@@ -231,10 +302,13 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             print("MISSING: _restored\\.env - put your ORIGINAL .env there. It is never created here.")
         return 0
     if args.restore:
-        safety = restore(ROOT, args.restore, args.dest)
+        safety = restore(ROOT, args.restore, dest)
         print(f"restored from {args.restore}. Current state saved to {safety}")
         return 0
-    target = backup(ROOT, args.dest, keep=args.keep)
+    if args.if_due is not None and not is_due(dest, args.if_due):
+        print(f"backup skipped: newest backup is less than {args.if_due:g} h old")
+        return 0
+    target = backup(ROOT, dest, keep=args.keep, history_only=args.history_only)
     print(f"backup written: {target}")
     return 0
 
