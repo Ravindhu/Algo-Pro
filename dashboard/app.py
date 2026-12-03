@@ -927,6 +927,13 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
                                           OPENALGO_DASHBOARD_URL, openalgo_handoff_cookie)
         from quant.engines.core.broker_auth import AuthResult, BrokerAuth
 
+        # Phase B (2026-12-03): first run only. OpenAlgo has no user yet, so send the owner to its
+        # signup page. Once a user exists this is False and the automatic login below runs.
+        from quant.core.openalgo_setup import openalgo_needs_signup
+        if openalgo_needs_signup(OPENALGO_BASE_URL):
+            AuditLog(paths["audit"]).append("openalgo_first_run", {"actor": (signed_in(request) or "")[:32]})
+            return RedirectResponse(OPENALGO_BASE_URL + "/setup", status_code=303)
+
         if time.time() - openalgo_last_open[0] < 60:
             return JSONResponse({"error": "wait a minute before opening OpenAlgo again"}, status_code=429)
         openalgo_last_open[0] = time.time()
