@@ -579,3 +579,28 @@ def test_partial_fill_with_failed_cancel_raises_a_fault(tmp_path):
     p = _parent(bot)
     assert bot._positions[p.key].qty == 40  # still booked
     assert ("partial", p.key) in bot._faults  # entries and slicing blocked until checked
+
+
+def test_each_cycle_audits_the_strategy_status_for_the_symbol(tmp_path):
+    """Per-cycle audit line (2026-12-03): a cycle that opens nothing still says why, per strategy and symbol."""
+    strat = ScriptedCycle("scripted", [_view(_result([], mode="target", status="waiting"), T_NEW)])
+    bot, audit = _bot(tmp_path, strat)
+    bot.cycle(NOW)
+    lines = [p for k, p in audit.records if k == "cycle_status"]
+    assert len(lines) == 1
+    assert lines[0]["strategy"] == "scripted"
+    assert lines[0]["symbol"] == "INFY"
+    assert lines[0]["status"] == "waiting"
+    assert lines[0]["mode"] == "target"
+
+
+def test_a_symbol_without_fresh_bars_is_audited_as_skipped(tmp_path):
+    strat = ScriptedCycle("scripted", [])
+    class NoBars(Bars):
+        def bars(self, symbol, now):
+            return None
+
+    bot, audit = _bot(tmp_path, strat, bars=NoBars())
+    bot.cycle(NOW)
+    skipped = [p for k, p in audit.records if k == "symbol_skipped"]
+    assert skipped and skipped[0]["reason"] == "no fresh bars"

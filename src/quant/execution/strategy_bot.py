@@ -789,6 +789,7 @@ class StrategyBot:
                 # and the pre-gate then refuses its entries. Exits are unaffected.
                 self.feed_health.record_failure(sym, "no fresh bars")
                 report["skipped"].append(f"{sym}: no fresh bars")
+                self._log("symbol_skipped", symbol=sym, reason="no fresh bars")
                 continue
             self.feed_health.record_success(sym)
             bars_cache[sym] = df
@@ -796,6 +797,7 @@ class StrategyBot:
             stats = self._bars.daily_stats(sym, now)
             if stats is None:
                 report["skipped"].append(f"{sym}: no daily stats")
+                self._log("symbol_skipped", symbol=sym, reason="no daily stats")
                 continue
             for strat in self._strategies:
                 self._scan(strat, sym, df, item["circuit_pct"], stats, now, report)
@@ -1114,8 +1116,13 @@ class StrategyBot:
             self._log("strategy_error", strategy=strat.name, symbol=sym, error=repr(exc))
             return
         if view is None or not view.results:
+            self._log("cycle_status", strategy=strat.name, symbol=sym, status="no_view", mode=None)
             return
         cur = view.results[-1]
+        # One line per strategy and symbol per cycle: why a setup did or did not act.
+        self._log("cycle_status", strategy=strat.name, symbol=sym, status=cur.status,
+                  mode=getattr(cur, "mode", None), htf_key_time=str(getattr(cur, "htf_key_time", None)),
+                  entries=len(getattr(cur, "entries", ()) or ()))
         tree_mode = any(r.tree_decisions for r in view.results)
         mtf_id = self._mtf_id(view)
         if tree_mode:  # the carry pool belongs to the newest MTF setup only

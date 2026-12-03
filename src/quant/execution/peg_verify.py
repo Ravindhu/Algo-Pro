@@ -19,6 +19,7 @@ LTP at the poll is at or below the level. Activity inside one poll is not seen.
 from __future__ import annotations
 
 import math
+import threading
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Deque, Dict, Optional, Tuple
@@ -100,22 +101,27 @@ class BidVerifier:
     def __init__(self, cfg: Optional[VerifyConfig] = None) -> None:
         self.cfg = cfg or VerifyConfig()
         self._snaps: Dict[str, Deque[BidSnapshot]] = {}
+        # Samples are taken on background threads (the live bot's depth sampler) while the
+        # strategy thread reads verdicts, so the snapshot deques are guarded.
+        self._lock = threading.Lock()
 
     def observe(self, symbol: str, ts: float, depth_reply: Any, quote_reply: Any) -> bool:
         """Store one poll. Returns False when the depth reply was unusable (nothing stored)."""
         snap = snapshot_from_replies(ts, depth_reply, quote_reply)
         if snap is None:
             return False
-        dq = self._snaps.setdefault(str(symbol), deque(maxlen=self.cfg.max_snapshots))
-        dq.append(snap)
-        while dq and dq[0].ts < snap.ts - self.cfg.window_seconds:
-            dq.popleft()
+        with self._lock:
+            dq = self._snaps.setdefault(str(symbol), deque(maxlen=self.cfg.max_snapshots))
+            dq.append(snap)
+            while dq and dq[0].ts < snap.ts - self.cfg.window_seconds:
+                dq.popleft()
         return True
 
     def verdict(self, symbol: str, level: float, now_ts: float) -> Verdict:
         """Check one bid level. ok only when all three checks pass."""
         cfg = self.cfg
-        snaps = list(self._snaps.get(str(symbol), ()))
+        with self._lock:
+            snaps = list(self._snaps.get(str(symbol), ()))
         snaps = [s for s in snaps if s.ts >= now_ts - cfg.window_seconds]
         if len(snaps) < cfg.min_samples:
             return Verdict(False, ("insufficient_samples",), {"samples": len(snaps)})

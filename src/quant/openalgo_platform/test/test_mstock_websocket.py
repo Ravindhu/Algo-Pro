@@ -334,3 +334,34 @@ def test_connect_failure_is_handled(quote_client, monkeypatch):
     monkeypatch.setattr(ws_module, "create_connection", boom)
 
     assert quote_client.fetch_quote("22", 1, mode=3) is None
+
+
+class _OrderConn:
+    """Logs sends and reads in order, to pin that fetch_quote does not wait after LOGIN."""
+
+    def __init__(self, log):
+        self.log = log
+
+    def send(self, payload):
+        self.log.append("send:LOGIN" if str(payload).startswith("LOGIN:") else "send:subscribe")
+
+    def recv(self):
+        self.log.append("recv")
+        return snap_packet()
+
+    def close(self):
+        self.log.append("close")
+
+
+def test_quote_reads_only_after_the_subscribe(monkeypatch):
+    """THE DEFECT (2026-12-03): fetch_quote read once after LOGIN, waiting for a reply
+    mStock never sends, so every depth request sat out the socket timeout first.
+    The quote is read only after the subscribe is sent."""
+    log = []
+    monkeypatch.setattr(ws_module, "create_connection", lambda *a, **k: _OrderConn(log))
+    client = MstockWebSocket(auth_token="test-token")
+
+    assert client.fetch_quote("22", 1, mode=3) is not None
+
+    assert log[:2] == ["send:LOGIN", "send:subscribe"], log
+    assert log[2] == "recv", log

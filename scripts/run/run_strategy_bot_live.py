@@ -34,6 +34,8 @@ import importlib.util
 import math
 import pathlib
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, Optional
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -239,19 +241,43 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
     peg_verifier = BidVerifier(VerifyConfig(
         window_seconds=cfg.peg_verify_window_seconds, dwell_seconds=cfg.peg_dwell_seconds,
         absorb_ratio=cfg.peg_absorb_ratio, max_pull_ratio=cfg.peg_max_pull_ratio))
+    # Depth samples run on a small pool, off the 1 s loop. OpenAlgo's depth call can wait up to
+    # its 10 s timeout per symbol (mstock answers the snap quote on its own WebSocket), and
+    # done inline it stalled the loop, the peg slicer and the stop checks for 30 s per tick.
+    # A symbol with a sample still in flight is not sampled again, so a slow symbol never queues up.
+    depth_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="peg-depth")
+    depth_inflight: set = set()
+    depth_errors: list = []
+    depth_lock = threading.Lock()
+
+    def _sample_depth(sym, ts):
+        try:
+            peg_verifier.observe(sym, ts, readonly.depth(api_key, sym, "NSE"),
+                                 readonly.quotes(api_key, sym, "NSE"))
+        except Exception as exc:  # noqa: BLE001 - one symbol must not stop the others
+            with depth_lock:
+                depth_errors.append((sym, repr(exc)))
+        finally:
+            with depth_lock:
+                depth_inflight.discard(sym)
+
     def vwap_tick(now):
+        # Errors from the sampler threads are written here, on the loop thread (one audit writer).
+        with depth_lock:
+            pending_errors, depth_errors[:] = list(depth_errors), []
+        for sym, err in pending_errors:
+            audit.append("peg_sample_error", {"symbol": sym, "error": err})
         symbols = [r["symbol"] for r in _read_screen(cfg.screen_path, now, cfg.max_screen_age_minutes,
                                                      allow_sandbox_band=sandbox)]
         if symbols:
             vwap_book.poll(symbols, now)
             if cfg.pov_mode == "peg_band_buyer":
                 for sym in symbols:
-                    try:
-                        peg_verifier.observe(sym, now.timestamp(),
-                                             readonly.depth(api_key, sym, "NSE"),
-                                             readonly.quotes(api_key, sym, "NSE"))
-                    except Exception as exc:  # noqa: BLE001 - one symbol must not stop the others
-                        audit.append("peg_sample_error", {"symbol": sym, "error": repr(exc)})
+                    with depth_lock:
+                        if sym in depth_inflight:
+                            continue
+                        depth_inflight.add(sym)
+                    depth_pool.submit(_sample_depth, sym, now.timestamp())
 
     tf = _paper.load_timeframes(settings_path or _live_checks.SETTINGS_FILE)
     feed = _paper.MultiTimeframeBars(readonly, api_key, tf) if all(tf.values()) else None

@@ -37,9 +37,17 @@ def rows_to_frame(rows: Any) -> Optional[pd.DataFrame]:
     if ts_key is None or not set(NEEDED) <= keys:
         return None
     df = pd.DataFrame(rows)
-    idx = pd.to_datetime(df[ts_key], errors="coerce")
-    if getattr(idx.dt, "tz", None) is not None:
+    raw = df[ts_key]
+    epoch = pd.to_numeric(raw, errors="coerce")
+    if epoch.notna().all():
+        # OpenAlgo /history sends epoch SECONDS (UTC). pd.to_datetime on plain numbers reads
+        # nanoseconds, which puts every bar in 1970 and makes all of them stale (bug 2026-12-03).
+        idx = pd.to_datetime(epoch, unit="s", utc=True, errors="coerce")
         idx = idx.dt.tz_convert(IST_NAME).dt.tz_localize(None)
+    else:
+        idx = pd.to_datetime(raw, errors="coerce")
+        if getattr(idx.dt, "tz", None) is not None:
+            idx = idx.dt.tz_convert(IST_NAME).dt.tz_localize(None)
     df = df[list(NEEDED)].apply(pd.to_numeric, errors="coerce")
     df.index = pd.DatetimeIndex(idx)
     df = df[df.index.notna()].dropna().sort_index()

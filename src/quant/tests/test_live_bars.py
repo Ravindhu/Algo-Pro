@@ -214,3 +214,13 @@ def test_lot_size_falls_back_to_search_when_symbol_endpoint_fails():
     reader = _SymbolReader({"status": "error"}, daily=_daily_rows(),
                            search_reply={"status": "success", "data": [{"symbol": "SME-LTD", "lotsize": 3200}]})
     assert LiveBars(reader, "KEY").daily_stats("SME-LTD", NOW)["lot_size"] == 3200
+
+def test_epoch_seconds_utc_become_naive_ist():
+    # OpenAlgo /history sends epoch seconds (UTC). 1796289300 = 2026-12-03 14:45 IST.
+    # Before the fix these parsed as nanoseconds (1970), so every bar was stale.
+    from quant.data.live_bars import rows_to_frame
+    rows = [{"open": 1, "high": 2, "low": 1, "close": 1.5, "volume": 5, "timestamp": 1796289300},
+            {"open": 1, "high": 2, "low": 1, "close": 1.6, "volume": 6, "timestamp": 1796289360}]
+    df = rows_to_frame(rows)
+    assert df is not None
+    assert [str(t) for t in df.index] == ["2026-12-03 14:45:00", "2026-12-03 14:46:00"]

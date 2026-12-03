@@ -255,4 +255,4 @@ def test_mstock_quote_keeps_its_timeouts_outside_gthread(mstock, not_gthread):
     assert client.fetch_quote("2885", 1) is None
 
     assert sockets[0].settimeouts == [], "no deadline outside gthread"
-    assert sockets[0].reads == 4, "the login read and all three quote reads, as before"
+    assert sockets[0].reads == 3, "the three quote reads; LOGIN has no reply to wait for"

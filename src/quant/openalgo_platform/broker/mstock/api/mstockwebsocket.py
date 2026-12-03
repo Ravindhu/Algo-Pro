@@ -908,16 +908,10 @@ class MstockWebSocket:
                 timeout=_GTHREAD_STEP_TIMEOUT if deadline is not None else 10,
             )
 
-            # Send LOGIN
+            # Send LOGIN. mStock sends no acknowledgement for it (see _mark_logged_in),
+            # so this call does not wait for one: a read here sat out the full socket
+            # timeout on every depth request before the subscribe was even sent.
             ws.send(f"LOGIN:{self.auth_token}")
-
-            # Wait for login response
-            if not time_left():
-                return None
-            try:
-                ws.recv()  # Login response
-            except Exception:
-                pass
 
             # Subscribe
             subscribe_msg = {
