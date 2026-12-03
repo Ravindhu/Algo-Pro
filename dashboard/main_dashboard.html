@@ -1931,7 +1931,7 @@
     row.appendChild(label);
     const now = document.createElement("span");
     now.className = "d";
-    now.textContent = f.set ? ("saved: " + f.preview) : "not set";
+    now.textContent = f.set ? (f.preview ? ("saved: " + f.preview) : "saved") : "not set";
     row.appendChild(now);
     if (f.kind === "url" && f.set && /^https?:\/\//i.test(f.preview) && groupId === "openalgo") {
       const a = document.createElement("a");
