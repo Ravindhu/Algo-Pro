@@ -32,7 +32,7 @@ injects the sender, so this module cannot place an order by itself.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace as _dc_replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -153,6 +153,17 @@ class LiveSender(AnalyzeSender):
 
 class BotRefused(RuntimeError):
     """Raised for a configuration the bot must never run with (for example live mode)."""
+
+
+def bar_read_time(cycle_now: datetime, cycle_mono: float, mono_now: float) -> datetime:
+    """The clock to judge bar freshness with, for one symbol inside a cycle.
+
+    2026-12-04: the cycle's `now` is taken once at the start. A symbol read a few seconds later can
+    get the bar that starts at the next boundary (e.g. 12:00) while `now` still says 11:59:5x, so the
+    bar looked like it was in the future and was skipped. Adding the seconds elapsed since the cycle
+    started keeps the time right, and stays exact in tests (elapsed is ~0 when the clock is faked).
+    """
+    return cycle_now + timedelta(seconds=max(0.0, mono_now - cycle_mono))
 
 
 def _strategy_name(entry) -> str:
@@ -744,6 +755,7 @@ class StrategyBot:
     def cycle(self, now: datetime) -> Dict[str, Any]:
         epoch = now.timestamp()          # true epoch, for the peg timing (an aware clock keeps it exact)
         now = naive_ist(now)             # naive IST for the bars and the screen (audit 2026-11-26)
+        cycle_mono = time.monotonic()    # for bar_read_time: each symbol's read uses the time it actually happens
         report: Dict[str, Any] = {"time": now.isoformat(), "parents_opened": 0, "children_sent": 0,
                                   "skipped": []}
         self._cycle_no += 1
@@ -787,7 +799,7 @@ class StrategyBot:
             symbols = []
         for item in symbols:
             sym = item["symbol"]
-            df = self._bars.bars(sym, now)
+            df = self._bars.bars(sym, bar_read_time(now, cycle_mono, time.monotonic()))
             if df is None:
                 # A symbol with no fresh bars is a FEED failure, not a quiet market.
                 # Count it: enough consecutive misses latch PAUSED for this symbol
