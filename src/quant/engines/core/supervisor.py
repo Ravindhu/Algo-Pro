@@ -130,6 +130,22 @@ class SupervisorConfig:
         )
 
 
+#: The journal is append-only. Once it reaches this size it is rotated to
+#: ``<name>.1`` (replacing the previous copy), so disk use stays under about
+#: twice this value instead of growing for the life of the box.
+JOURNAL_MAX_BYTES = 5 * 1024 * 1024
+
+
+def _rotate_journal_if_large(target: Path,
+                             max_bytes: int = JOURNAL_MAX_BYTES) -> None:
+    """Move a full journal aside before the next append. Never raises."""
+    try:
+        if target.exists() and target.stat().st_size >= max_bytes:
+            target.replace(target.with_name(target.name + ".1"))
+    except OSError as exc:
+        logger.warning("supervisor journal rotation failed: %s", exc)
+
+
 class Supervisor:
     """Owns one engine process at a time and applies the restart gates.
 
@@ -175,6 +191,7 @@ class Supervisor:
             try:
                 target = Path(path)
                 target.parent.mkdir(parents=True, exist_ok=True)
+                _rotate_journal_if_large(target)
                 with target.open("a", encoding="utf-8") as fh:
                     fh.write(json.dumps(record, default=str) + "\n")
             except Exception as exc:  # noqa: BLE001 - journaling is best effort

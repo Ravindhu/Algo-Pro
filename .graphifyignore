@@ -1,0 +1,6 @@
+# .graphifyignore - keeps the knowledge graph small (gitignore syntax).
+# Excluded: vendored UI build/source (about 7.7k nodes, not trading logic) and
+# Claude skill docs. Virtualenvs and secrets are already skipped via .gitignore.
+src/quant/openalgo_platform/frontend/
+.claude/
+graphify-out/
