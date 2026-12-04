@@ -1,5 +1,7 @@
 """First-run detection for OpenAlgo (auto-login plan, Phase B, 2026-12-03).
 
+Status: PHASE 3 IMPLEMENTED (auto-login plan, Phase B).
+
 Plain English: OpenAlgo sends the browser to ``/setup`` when it has no user yet. The OpenAlgo
 button uses that to send a brand-new install to OpenAlgo's signup page once. After the owner
 has signed up, OpenAlgo answers ``/login`` normally and the button does the automatic login.

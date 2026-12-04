@@ -171,11 +171,27 @@ def test_available_cash_reads_the_funds_reply():
 @pytest.mark.parametrize("reader", [
     FakeReader(funds_error=True),
     FakeReader({"status": "success"}),
+    FakeReader({"status": "error", "message": "timed out"}),
+])
+def test_available_cash_raises_when_unreadable(reader):
+    # Unreadable is not zero: the bot must say "could not be read", not "cash is zero".
+    with pytest.raises(Exception):
+        _runner().available_cash(reader, "K")
+
+
+@pytest.mark.parametrize("reader", [
     FakeReader({"status": "success", "data": {"availablecash": "-5"}}),
     FakeReader({"status": "success", "data": {"availablecash": "nan"}}),
+    FakeReader({"status": "success", "data": {"availablecash": "0"}}),
 ])
-def test_available_cash_is_zero_when_unknown(reader):
+def test_available_cash_is_zero_when_readable_but_no_cash(reader):
     assert _runner().available_cash(reader, "K") == 0.0
+
+
+def test_funds_read_has_its_own_timeout():
+    run = _runner()
+    assert run.timeout_for_url("http://127.0.0.1:5000/api/v1/funds") == run.FUNDS_TIMEOUT_S
+    assert run.timeout_for_url("http://127.0.0.1:5000/api/v1/orderbook") == 10.0
 
 
 # --- runner: build ---

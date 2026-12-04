@@ -48,6 +48,30 @@ from quant.data.live_bars import LiveBars  # noqa: E402
 from quant.data.exchange_bars import ExchangeBars  # noqa: E402
 from quant.execution.exchange_router import listing_exchange, quote_from_reply  # noqa: E402
 from quant.execution.openalgo_client import OpenAlgoClient, http_transport  # noqa: E402
+
+#: OpenAlgo's depth call opens a mStock WebSocket and waits for a frame. Measured 2026-12-04: 12.6 s for
+#: a good answer, and its own loop can wait about 30 s. The old 10 s client timeout cut every call, so
+#: depth never arrived. Only the depth path gets the longer wait; orders keep the 10 s timeout.
+DEPTH_TIMEOUT_S = 45.0
+DEPTH_PATH_SUFFIX = "/api/v1/depth"
+#: 2026-12-04: the funds read is the sizing input, read once per cycle. A 10 s cut turned a slow answer into
+#: "no cash". 20 s gives a slow OpenAlgo time to answer; if it still does not, the cycle refuses entries and says so.
+FUNDS_TIMEOUT_S = 20.0
+FUNDS_PATH_SUFFIX = "/api/v1/funds"
+
+
+def timeout_for_url(url: str) -> float:
+    """HTTP timeout for one read-only OpenAlgo call."""
+    if url.endswith(DEPTH_PATH_SUFFIX):
+        return DEPTH_TIMEOUT_S
+    if url.endswith(FUNDS_PATH_SUFFIX):
+        return FUNDS_TIMEOUT_S
+    return 10.0
+
+
+def readonly_transport(url: str, payload: Dict) -> Dict:
+    """Read-only transport: depth gets DEPTH_TIMEOUT_S, everything else the standard 10 s."""
+    return http_transport(url, payload, timeout=timeout_for_url(url))
 from quant.risk.margin_daily import DailyMarginStore  # noqa: E402
 from quant.execution.order_details import OrderDetailStore  # noqa: E402
 from quant.execution.readonly_client import OpenAlgoReadOnly  # noqa: E402
@@ -55,6 +79,7 @@ from quant.execution.strategy_bot import load_bot_config, BotConfig, BotRefused,
 from quant.execution.pnl_store import PnlStore  # noqa: E402
 from quant.execution.position_store import PositionStore  # noqa: E402
 from quant.monitor.broker_recon import make_positionbook_reader  # noqa: E402
+from quant.execution.live_inputs import held_qty_at_broker  # noqa: E402
 from quant.monitor.paper_loop import now_ist  # noqa: E402
 from quant.monitor.safe_mode import SafeMode  # noqa: E402
 from quant.notify.alerts import Alerts  # noqa: E402
@@ -91,18 +116,18 @@ def funds_reply_has_cash(body: Any) -> bool:
 
 
 def available_cash(reader: Any, api_key: str) -> float:
-    """Sizing equity = available cash from OpenAlgo funds. Any doubt gives 0 (no entries).
+    """Sizing equity = available cash from OpenAlgo funds.
 
     The reply key 'availablecash' matches the vendored OpenAlgo SDK funds response
-    (Temp/openalgo/account.py, checked 2026-11-15). A missing key gives 0, so no
-    entries. Still confirm it on the live account before the first session.
+    (Temp/openalgo/account.py, checked 2026-11-15). A read failure or a reply with no
+    'availablecash' RAISES, so the bot reports "could not be read" and not "cash is zero".
+    A readable zero, negative or non-finite value gives 0.0 (no entries).
     """
-    try:
-        body = reader.funds(api_key)
-        data = body.get("data") if isinstance(body, dict) else None
-        cash = float(data.get("availablecash", 0)) if isinstance(data, dict) else 0.0
-    except Exception:  # noqa: BLE001 - unknown funds means no entries, never a guess
-        return 0.0
+    body = reader.funds(api_key)
+    data = body.get("data") if isinstance(body, dict) else None
+    if not isinstance(data, dict) or "availablecash" not in data:
+        raise ValueError("funds reply has no 'availablecash'")
+    cash = float(data["availablecash"])
     return cash if math.isfinite(cash) and cash > 0 else 0.0
 
 
@@ -221,7 +246,8 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
         # Item E (2026-12-01): the process must hold bot.lock before any order is sent.
         require_trading_lock=require_trading_lock,
     )
-    readonly = reader if reader is not None else OpenAlgoReadOnly(base_url, transport)
+    readonly_tx = readonly_transport if transport is http_transport else transport
+    readonly = reader if reader is not None else OpenAlgoReadOnly(base_url, readonly_tx)
     if sandbox and readonly.analyzer_mode(api_key) is not True:
         # Sandbox orders must stay in OpenAlgo's sandbox. Anything but a confirmed ON is refused.
         raise BotRefused("sandbox refused: OpenAlgo analyzer is not confirmed ON")
@@ -245,7 +271,21 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
     # Depth cache (wrapper, 2026-12-03): fed by a persistent mStock subscription when one is connected.
     # Until then the provider returns the same REST reply as before.
     depth_cache = DepthCache()
-    depth_source = DepthProvider(depth_cache, lambda sym: readonly.depth(api_key, sym, "NSE"))
+    # Exchange each symbol was listed on, recorded by the listing lookup below. Depth and samples read
+    # that exchange, so a BSE-listed stock is not read from NSE. Unknown symbols default to NSE (as before).
+    listed_on: Dict[str, str] = {}
+
+    def _depth_exchange(sym: str) -> str:
+        return listed_on.get(sym, "NSE")
+
+    depth_source = DepthProvider(depth_cache, lambda sym: readonly.depth(api_key, sym, _depth_exchange(sym)))
+
+    def _listing(sym: str):
+        ex = listing_exchange(quote_from_reply(readonly.quotes(api_key, sym, "NSE")),
+                              quote_from_reply(readonly.quotes(api_key, sym, "BSE")))  # slice 4: NSE-listed first
+        if ex is not None:
+            listed_on[sym] = ex
+        return ex
     # Depth samples run on a small pool, off the 1 s loop. OpenAlgo's depth call can wait up to
     # its 10 s timeout per symbol (mstock answers the snap quote on its own WebSocket), and
     # done inline it stalled the loop, the peg slicer and the stop checks for 30 s per tick.
@@ -258,7 +298,7 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
     def _sample_depth(sym, ts):
         try:
             peg_verifier.observe(sym, ts, depth_source(sym),
-                                 readonly.quotes(api_key, sym, "NSE"))
+                                 readonly.quotes(api_key, sym, _depth_exchange(sym)))
         except Exception as exc:  # noqa: BLE001 - one symbol must not stop the others
             with depth_lock:
                 depth_errors.append((sym, repr(exc)))
@@ -298,9 +338,7 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
         bars=ExchangeBars(
             {"NSE": LiveBars(readonly, api_key),
              "BSE": LiveBars(readonly, api_key, exchange="BSE")},
-            listing=lambda sym: listing_exchange(
-                quote_from_reply(readonly.quotes(api_key, sym, "NSE")),
-                quote_from_reply(readonly.quotes(api_key, sym, "BSE"))),  # slice 4: NSE-listed first
+            listing=_listing,
         ),
         sender=_live_sender(client, cfg, sandbox=sandbox),
         audit=audit,
@@ -326,6 +364,8 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
         pnl_store=PnlStore(state_dir / "pnl_state.json"),
         position_store=PositionStore(state_dir / "positions.json"),
         stops=LiveStops(client, api_key),
+        # Broker net qty per symbol, read before a lost broker stop is placed again (fails closed).
+        broker_held=lambda sym, ex: held_qty_at_broker(readonly, api_key, sym, ex),
         # No extra per-cycle check: the egress IP check was removed (owner, 2026-11-23).
         # The OpenAlgo analyzer switch is checked on every order (2026-11-25).
         # The bot still requires a guard object; this one always passes. The live gate and
