@@ -1,5 +1,5 @@
 """Per-interval history-call counter for MultiTimeframeBars and its per-cycle audit entry."""
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pandas as pd
 
@@ -106,3 +106,45 @@ def test_close_history_cycle_is_a_no_op_without_a_feed():
     bot._audit = Recorder()
     bot.close_history_cycle()
     assert bot._audit.rows == []
+
+
+def _stale_rows(start: datetime, count: int, minutes: int = 5):
+    """OpenAlgo-style rows: epoch seconds of naive IST times (IST is UTC+5:30)."""
+    rows = []
+    for i in range(count):
+        t = start + timedelta(minutes=minutes * i)
+        epoch = int((t - timedelta(hours=5, minutes=30) - datetime(1970, 1, 1)).total_seconds())
+        rows.append({"timestamp": epoch, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1})
+    return rows
+
+
+class OldBarsReader:
+    """Vendor returns bars that ended long before the cycle time (the stale case)."""
+
+    def __init__(self, count=60):
+        self.rows = _stale_rows(datetime(2026, 12, 1, 0, 0), count)
+
+    def history(self, key, symbol, exchange, interval, start, end):
+        return {"status": "success", "data": self.rows}
+
+
+def test_stale_reject_records_last_bar_and_age():
+    feed = MultiTimeframeBars(OldBarsReader(), "key", TF)
+    assert feed.closed_frames("TCS", NOW) is None
+    sample = _hist_stale(feed.finish_cycle())
+    assert sample["label"] == "5m" and sample["symbol"] == "TCS"
+    assert sample["now"] == "2026-12-01T10:00:00"
+    assert sample["age_min"] > 15
+
+
+def test_stale_samples_are_capped_per_cycle():
+    feed = MultiTimeframeBars(OldBarsReader(), "key", TF)
+    for sym in ["A", "B", "C", "D", "E", "F", "G"]:
+        feed.closed_frames(sym, NOW)
+    assert len(feed.finish_cycle()["last_cycle"]["stale_samples"]) == 5
+
+
+def _hist_stale(summary):
+    samples = summary["last_cycle"]["stale_samples"]
+    assert samples, "no stale sample recorded"
+    return samples[0]

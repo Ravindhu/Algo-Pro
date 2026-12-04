@@ -73,6 +73,7 @@ class FeedHealth:
         self._ok = 0
         self._reasons: Dict[str, int] = {}
         self._history: Dict[str, Dict[str, object]] = {}
+        self._stale_samples: list = []  # first few stale rejects this cycle: which bar was last, and how old
         self.consecutive_empty_cycles = 0
         self.last_cycle: Dict[str, object] = {}
 
@@ -89,6 +90,20 @@ class FeedHealth:
 
     def _hist(self, interval: str) -> Dict[str, object]:
         return self._history.setdefault(interval, {"calls": 0, "ok": 0, "failed": {}, "from_cache": 0})
+
+    STALE_SAMPLES_PER_CYCLE = 5
+
+    def stale_sample(self, label: str, symbol: str, now: datetime, last_raw_bar: datetime,
+                     last_closed_end: datetime) -> None:
+        """Record one stale reject: the time asked for, the last bar the vendor sent, and the closed bar's end."""
+        if len(self._stale_samples) >= self.STALE_SAMPLES_PER_CYCLE:
+            return
+        self._stale_samples.append({
+            "label": label, "symbol": symbol, "now": now.isoformat(timespec="seconds"),
+            "last_raw_bar_start": last_raw_bar.isoformat(timespec="seconds"),
+            "last_closed_bar_end": last_closed_end.isoformat(timespec="seconds"),
+            "age_min": round((now - last_closed_end).total_seconds() / 60.0, 1),
+        })
 
     def history_call(self, interval: str) -> None:
         """One history request was sent to OpenAlgo for this interval."""
@@ -113,11 +128,13 @@ class FeedHealth:
         self.last_cycle = {"attempts": self._attempts, "ok": self._ok, "reasons": dict(self._reasons),
                            "history": {k: {"calls": v["calls"], "ok": v["ok"],
                                            "failed": dict(v["failed"]), "from_cache": v["from_cache"]}
-                                       for k, v in self._history.items()}}
+                                       for k, v in self._history.items()},
+                           "stale_samples": list(self._stale_samples)}
         self._attempts = 0
         self._ok = 0
         self._reasons = {}
         self._history = {}
+        self._stale_samples = []
 
     @property
     def feed_down(self) -> bool:
@@ -279,6 +296,7 @@ class MultiTimeframeBars:
         closed_end = closed.index[-1] + timedelta(minutes=MINUTES[label])
         age = now - closed_end
         if not (timedelta(0) <= age <= timedelta(minutes=self._max_age)):
+            self.health.stale_sample(label, symbol, now, df.index[-1], closed_end)  # 2026-12-04 diagnostics
             return self._fail("stale")
         return closed
 
