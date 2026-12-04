@@ -1,7 +1,7 @@
 """Depth wrapper for the live bot (2026-12-03). Wraps; does not edit the vendored broker code.
 
 Flow stage: OpenAlgo / depth
-Status: IMPLEMENTED (cache, provider and checked quote); the feed that fills the cache is NOT started.
+Status: PHASE 3 IMPLEMENTED (cache, provider and checked quote); the feed that fills the cache is NOT started.
 
 WHY
 ---
@@ -76,11 +76,13 @@ class DepthCache:
 
     def on_quote(self, quote: Any) -> bool:
         """Store one parsed frame. Returns True only when depth was stored for a known token."""
-        self.stats["frames"] += 1
         if not isinstance(quote, dict):
+            with self._lock:
+                self.stats["frames"] += 1
             return False
         token = str(quote.get("token", ""))
         with self._lock:
+            self.stats["frames"] += 1  # counted under the lock: the feed thread and the loop both read stats
             symbol = self._symbol_by_token.get(token)
             if symbol is None:
                 self.stats["unknown_token"] += 1

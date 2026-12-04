@@ -36,8 +36,11 @@ from pathlib import Path
 from typing import Callable, List, Optional
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+# The package is quant.* under src/ (same as start_all.py). Without src/ on the path the launcher
+# cannot import quant at all (found 2026-12-04: ModuleNotFoundError on every START ENGINE).
+for _path in (str(ROOT), str(ROOT / "src")):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 
 
 def login_env(base: Optional[dict] = None) -> dict:

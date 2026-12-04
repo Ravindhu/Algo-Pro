@@ -1,7 +1,7 @@
 """Closed bars for the three trade setup timeframes (MTF, HTF, LTF). Read only, fails closed.
 
 Flow stage: Market inputs, Data and features, Closed bars MTF/HTF/LTF
-Status: PHASE 2 (2026-12-01). Health counters, per-minute reuse and disk fallback added.
+Status: PHASE 2 IMPLEMENTED (2026-12-01). Health counters, per-minute reuse and disk fallback added.
 Not yet wired into the supervisor: the caller must call finish_cycle() once per cycle.
 
 - Labels come from the trade setup: 1m 3m 5m 10m 15m 30m 1h 1d. OpenAlgo calls daily "D".

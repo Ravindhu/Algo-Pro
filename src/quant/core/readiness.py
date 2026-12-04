@@ -1,5 +1,7 @@
 """Ready-to-start-engine check (auto-login plan, Phase E, 2026-12-03).
 
+Status: PHASE 3 IMPLEMENTED (auto-login plan, Phase E).
+
 Plain English: the engine may start in analyze or live mode only when every check here passes.
 Each check names WHAT is missing, never its value. Paper mode is not gated.
 

@@ -16,7 +16,7 @@ Assumptions to confirm on a live account:
 """
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from quant.core.types import TradeIntent
 
@@ -37,6 +37,30 @@ def available_funds(reader, api_key: str) -> float:
 def position_qty(reader, api_key: str, symbol: str) -> int:
     rows = _ok(reader.positionbook(api_key))["data"]
     return sum(int(float(r["quantity"])) for r in rows if str(r.get("symbol")) == symbol)
+
+
+def held_qty_at_broker(reader, api_key: str, symbol: str, exchange: str) -> Optional[int]:
+    """Signed net quantity the broker holds for symbol on exchange (negative = short).
+
+    None when the book cannot be read or has no usable rows, so the caller fails closed.
+    Used before a broker stop is placed again, so a stop is never placed on a position the broker
+    no longer holds (a stop placed while flat opens a new position).
+    """
+    try:
+        rows = _ok(reader.positionbook(api_key))["data"]
+        if not isinstance(rows, list):
+            return None
+        total = 0
+        for r in rows:
+            if str(r.get("symbol")) != symbol:
+                continue
+            row_ex = str(r.get("exchange", "") or "")
+            if row_ex and row_ex.upper() != exchange.upper():
+                continue
+            total += int(float(r["quantity"]))
+        return total
+    except Exception:  # noqa: BLE001 - an unreadable book is unknown, never flat
+        return None
 
 
 def has_open_order(reader, api_key: str, symbol: str, side: str) -> bool:

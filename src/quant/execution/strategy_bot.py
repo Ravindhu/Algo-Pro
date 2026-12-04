@@ -470,6 +470,7 @@ class StrategyBot:
         feed_health=None,
         live_gate: Optional[Callable[[], Tuple[bool, List[str]]]] = None,
         stops=None,
+        broker_held: Optional[Callable[[str, str], Optional[int]]] = None,
         position_store=None,
         entry_guard: Optional[Callable[[], Tuple[bool, List[str]]]] = None,
         calendar: Optional[Any] = None,   # TradingCalendar; live passes one (plan 2026-11-29 runtime check)
@@ -554,6 +555,10 @@ class StrategyBot:
         self._pnl_store = pnl_store               # persists counters across restarts; None = in-memory only
         self._exit_held_qty: Optional[int] = None  # held qty of the exit being sent (read by _child_gate)
         self._stops = stops                        # broker SL-M stops: place / status / cancel (None = paper)
+        # (symbol, exchange) -> signed net qty the broker holds, None if unreadable. Read before a stop that
+        # the broker rejected or cancelled is placed again.
+        self._broker_held = broker_held
+        self._stop_lost: set = set()               # keys whose broker stop was rejected or cancelled outside the bot
         self._margin_check = margin_check          # broker margin for a 1-share order, read once a day per stock
         self._margin_store = margin_store if margin_store is not None else DailyMarginStore(None)
         self._order_details = order_details if order_details is not None else OrderDetailStore(None)
@@ -788,8 +793,9 @@ class StrategyBot:
                 # Count it: enough consecutive misses latch PAUSED for this symbol
                 # and the pre-gate then refuses its entries. Exits are unaffected.
                 self.feed_health.record_failure(sym, "no fresh bars")
+                detail = str(getattr(self._bars, "last_reason", "") or "")  # why the bar reader gave nothing
                 report["skipped"].append(f"{sym}: no fresh bars")
-                self._log("symbol_skipped", symbol=sym, reason="no fresh bars")
+                self._log("symbol_skipped", symbol=sym, reason="no fresh bars", detail=detail)
                 continue
             self.feed_health.record_success(sym)
             bars_cache[sym] = df
@@ -897,9 +903,10 @@ class StrategyBot:
         # Pre-gate (capital protection): calendar, handoff contract, auction window and
         # feed health. The overnight gap and stress/VaR checks run inside gate_signal on
         # the real intent (proper ref price + size).
+        sig_side = "SELL" if str(sig.get("side", "")).upper() == "SELL" else "BUY"  # shorts get a SELL pre-gate
         pre = self._pre_gate.check(
             TradeIntent(intent_id=f"{key}-PRE", strategy_id=strat.name, symbol=sym,
-                        side="BUY", qty=1, ref_price=ref_price, kind="entry",
+                        side=sig_side, qty=1, ref_price=ref_price, kind="entry",
                         prev_close=None, trade_day=now.date(), product=self.cfg.product),
             now=now, feed_book=self.feed_health,
         )
@@ -1890,6 +1897,13 @@ class StrategyBot:
                 self._alert("CRITICAL", f"{pos.symbol}: cannot replace the broker stop; new entries blocked")
                 return
         exit_side = "SELL" if pos.side == "BUY" else "BUY"
+        if key in self._stop_lost and not self._broker_still_holds(pos):
+            # A stop lost outside the bot is placed again only when the broker still holds this position.
+            # A stop placed on a flat position opens a new one, so this waits (entries stay blocked).
+            self._alert("CRITICAL", f"{pos.symbol}: broker stop lost and the broker does not show this position; "
+                                    "no stop placed. Check the broker position before trading this symbol.")
+            self._faults.add(("stop", key))
+            return
         try:
             # NSE keeps the call exactly as before; other exchanges name theirs.
             extra = {} if pos.exchange == "NSE" else {"exchange": pos.exchange}
@@ -1903,6 +1917,7 @@ class StrategyBot:
             pos.broker_stop_qty = pos.qty
             pos.broker_stop_trigger = round(pos.stop, 2)
             self._faults.discard(("stop", key))
+            self._stop_lost.discard(key)
             self._log("stop_placed", key=key, order_id=order_id, qty=pos.qty, trigger=pos.stop)
         else:
             self._faults.add(("stop", key))
@@ -1971,11 +1986,29 @@ class StrategyBot:
                 self._alert("WARNING", f"{pos.symbol}: broker stop filled at {avg}")
                 self._finish_exit(key, pos, float(avg), "broker stop filled", float(avg))
             elif state in ("rejected", "cancelled", "canceled"):
-                self._alert("CRITICAL", f"{pos.symbol}: broker stop {state}; placing it again")
+                self._alert("CRITICAL", f"{pos.symbol}: broker stop {state}; checking the broker position before placing it again")
                 pos.broker_stop_id = ""
                 pos.broker_stop_qty = 0
+                self._stop_lost.add(key)   # the placement below must confirm the broker still holds this position
                 self._faults.add(("stop", key))
                 self._persist_positions()
+
+    def _broker_still_holds(self, pos: Position) -> bool:
+        """True only when the broker shows this position with the same side and at least its quantity.
+
+        An unreadable book, a flat book or a short where we are long all give False (fail closed).
+        """
+        if self._broker_held is None:
+            return False
+        try:
+            held = self._broker_held(pos.symbol, pos.exchange)
+        except Exception:  # noqa: BLE001 - unknown is not held
+            return False
+        if held is None:
+            return False
+        if pos.side == "BUY":
+            return held >= pos.qty > 0
+        return held <= -pos.qty < 0
 
     def _resync_stops(self) -> None:
         """Place any missing broker stop again (a fault from an earlier cycle)."""
@@ -1984,6 +2017,7 @@ class StrategyBot:
                 continue
             if key not in self._positions:
                 self._faults.discard((kind, key))
+                self._stop_lost.discard(key)
                 continue
             self._sync_broker_stop(key)
 
