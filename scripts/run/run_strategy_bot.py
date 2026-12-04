@@ -181,6 +181,10 @@ def run(bot: StrategyBot, audit: AuditLog, *, state_dir, clock: Callable[[], dat
             audit.append("cycle_error", {"error": repr(exc), "consecutive": failures})
             if failures % CYCLE_ERROR_ALERT_AFTER == 0:
                 _escalate_cycle_failures(bot, failures, exc)
+        # 2026-12-04: the live loop must close the history-call counter too, or no history_feed entry is written.
+        closer = getattr(bot, "close_history_cycle", None)
+        if closer is not None:
+            closer()
         done += 1
         if max_cycles is not None and done >= max_cycles:
             break
