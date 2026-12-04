@@ -59,7 +59,7 @@ def test_refresh_runs_at_start_and_then_about_every_five_minutes(tmp_path):
         calls.append(now)
         return {"exit_code": 0}
 
-    runner.run(bot, audit, state_dir=tmp_path, clock=clock, sleep=lambda s: None,
+    runner.run(bot, audit, state_dir=tmp_path, clock=clock, sleep=lambda s: None, session_end=False,
                max_cycles=12, refresh=refresh, refresh_every_seconds=300)
     assert len(calls) >= 2
     assert len(calls) < bot.cycles          # not on every cycle
@@ -73,7 +73,7 @@ def test_a_failed_refresh_is_audited_and_the_bot_keeps_cycling(tmp_path):
     def refresh(now):
         raise RuntimeError("broker down")
 
-    runner.run(bot, audit, state_dir=tmp_path, clock=clock, sleep=lambda s: None,
+    runner.run(bot, audit, state_dir=tmp_path, clock=clock, sleep=lambda s: None, session_end=False,
                max_cycles=3, refresh=refresh)
     assert bot.cycles == 3
     assert any(k == "screen_refresh_error" for k, _ in audit.rows)
