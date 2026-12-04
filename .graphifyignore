@@ -4,3 +4,9 @@
 src/quant/openalgo_platform/frontend/
 .claude/
 graphify-out/
+# Vendored upstream docs and images: about 480 files, 625k words, not our docs.
+# The platform's Python stays in the graph.
+src/quant/openalgo_platform/**/*.md
+src/quant/openalgo_platform/**/*.txt
+src/quant/openalgo_platform/**/*.html
+src/quant/openalgo_platform/**/*.png
