@@ -17,7 +17,7 @@ returns timestamps as strings with a date or datetime column.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 import pandas as pd
 
@@ -78,6 +78,10 @@ class LiveBars:
         self.interval = interval
         self.lookback_days = int(lookback_days)
         self.max_bar_age_minutes = float(max_bar_age_minutes)
+        self.last_reason = ""  # why the last bars() call gave None (for the skip log)
+        # symbol -> (IST trade date, stats). Daily stats only use days before today, so they are
+        # the same all day: one history call and one lot lookup per symbol per day, not per cycle.
+        self._daily_cache: Dict[str, Tuple[Any, Dict[str, float]]] = {}
 
     def _window(self, symbol: str, interval: str, days: int, now: datetime) -> Optional[pd.DataFrame]:
         start = (now - timedelta(days=days)).date().isoformat()
@@ -93,10 +97,16 @@ class LiveBars:
     def bars(self, symbol: str, now: datetime) -> Optional[pd.DataFrame]:
         """Intraday bars for the strategies, or None when the feed is unusable or stale."""
         df = self._window(symbol, self.interval, self.lookback_days, now)
-        if df is None or len(df) < MIN_BARS:
+        if df is None:
+            self.last_reason = f"{self.exchange} history missing or unusable"
+            return None
+        if len(df) < MIN_BARS:
+            self.last_reason = f"{self.exchange} only {len(df)} bars (need {MIN_BARS})"
             return None
         if not is_fresh(df, now, self.max_bar_age_minutes):
+            self.last_reason = f"{self.exchange} last bar {df.index[-1]} is older than {self.max_bar_age_minutes:g} min"
             return None
+        self.last_reason = ""
         return df
 
     def daily_stats(self, symbol: str, now: datetime) -> Optional[Dict[str, float]]:
@@ -106,7 +116,20 @@ class LiveBars:
         it differs per segment and is 1 for most NSE cash equities but larger for SME-listed
         stocks. If no usable lot size is found the value is 0, and the bot refuses the entry
         (fail closed). A guessed 1 would size SME orders wrongly (review gap 2026-11-26).
+
+        Cached per symbol for the IST trade date. Only a good result (lot size known) is cached:
+        a None or a lot of 0 is asked for again on the next cycle, so a glitch is never kept all day.
         """
+        day = now.date()
+        hit = self._daily_cache.get(symbol)
+        if hit is not None and hit[0] == day:
+            return dict(hit[1])
+        stats = self._daily_stats_uncached(symbol, now)
+        if stats is not None and stats["lot_size"] >= 1:
+            self._daily_cache[symbol] = (day, dict(stats))
+        return stats
+
+    def _daily_stats_uncached(self, symbol: str, now: datetime) -> Optional[Dict[str, float]]:
         df = self._window(symbol, "D", ADV_DAYS * 2, now)
         if df is None:
             return None

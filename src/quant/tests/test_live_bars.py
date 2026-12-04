@@ -164,6 +164,57 @@ def test_daily_stats_none_on_error():
     assert LiveBars(_Reader(daily=_daily_rows(), status="error"), "KEY").daily_stats("INFY", NOW) is None
 
 
+def _daily_calls(reader):
+    return [c for c in reader.calls if c[1] == "D"]
+
+
+def test_daily_stats_cached_for_the_same_day():
+    reader = _Reader(daily=_daily_rows())
+    lb = LiveBars(reader, "KEY")
+    first = lb.daily_stats("INFY", NOW)
+    second = lb.daily_stats("INFY", NOW + timedelta(minutes=5))
+    assert second == first
+    assert len(_daily_calls(reader)) == 1          # one daily history call for the whole day
+
+
+def test_daily_stats_cache_returns_a_copy():
+    lb = LiveBars(_Reader(daily=_daily_rows()), "KEY")
+    lb.daily_stats("INFY", NOW)["adv_shares"] = -1.0
+    assert lb.daily_stats("INFY", NOW)["adv_shares"] == pytest.approx(1000.0)
+
+
+def test_daily_stats_cache_refreshes_next_day():
+    reader = _Reader(daily=_daily_rows())
+    lb = LiveBars(reader, "KEY")
+    lb.daily_stats("INFY", NOW)
+    lb.daily_stats("INFY", NOW + timedelta(days=1))
+    assert len(_daily_calls(reader)) == 2
+
+
+def test_daily_stats_failure_is_not_cached():
+    reader = _Reader(daily=_daily_rows(), status="error")
+    lb = LiveBars(reader, "KEY")
+    assert lb.daily_stats("INFY", NOW) is None
+    reader.status = "success"
+    assert lb.daily_stats("INFY", NOW) is not None  # retried on the next call, not kept as None
+
+
+def test_unknown_lot_size_is_not_cached():
+    reader = _Reader(daily=_daily_rows(), search_reply={"status": "error"})
+    lb = LiveBars(reader, "KEY")
+    assert lb.daily_stats("INFY", NOW)["lot_size"] == 0
+    reader.search_reply = {"status": "success", "data": [{"symbol": "INFY", "lotsize": 1}]}
+    assert lb.daily_stats("INFY", NOW)["lot_size"] == 1  # the 0 was not kept for the day
+
+
+def test_cache_is_per_symbol():
+    reader = _Reader(daily=_daily_rows())
+    lb = LiveBars(reader, "KEY")
+    lb.daily_stats("INFY", NOW)
+    lb.daily_stats("TCS", NOW)
+    assert len(_daily_calls(reader)) == 2
+
+
 def test_livebars_needs_key():
     with pytest.raises(ValueError):
         LiveBars(_Reader(), "")
