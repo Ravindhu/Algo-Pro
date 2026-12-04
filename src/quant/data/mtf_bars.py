@@ -72,6 +72,7 @@ class FeedHealth:
         self._attempts = 0
         self._ok = 0
         self._reasons: Dict[str, int] = {}
+        self._history: Dict[str, Dict[str, object]] = {}
         self.consecutive_empty_cycles = 0
         self.last_cycle: Dict[str, object] = {}
 
@@ -84,13 +85,39 @@ class FeedHealth:
     def reason(self, name: str) -> None:
         self._reasons[name] = self._reasons.get(name, 0) + 1
 
+    # ---- per-interval history calls (keyed by the OpenAlgo interval, e.g. "5m") --------------
+
+    def _hist(self, interval: str) -> Dict[str, object]:
+        return self._history.setdefault(interval, {"calls": 0, "ok": 0, "failed": {}, "from_cache": 0})
+
+    def history_call(self, interval: str) -> None:
+        """One history request was sent to OpenAlgo for this interval."""
+        self._hist(interval)["calls"] += 1
+
+    def history_ok(self, interval: str) -> None:
+        """The history reply for this interval was usable."""
+        self._hist(interval)["ok"] += 1
+
+    def history_failed(self, interval: str, reason: str) -> None:
+        """The history call for this interval failed (timeout, bad status, no bars, ...)."""
+        failed = self._hist(interval)["failed"]
+        failed[reason] = failed.get(reason, 0) + 1
+
+    def history_from_cache(self, interval: str) -> None:
+        """A failed history call was covered by the last good bars saved on disk."""
+        self._hist(interval)["from_cache"] += 1
+
     def end_cycle(self) -> None:
         empty = self._attempts > 0 and self._ok == 0
         self.consecutive_empty_cycles = self.consecutive_empty_cycles + 1 if empty else 0
-        self.last_cycle = {"attempts": self._attempts, "ok": self._ok, "reasons": dict(self._reasons)}
+        self.last_cycle = {"attempts": self._attempts, "ok": self._ok, "reasons": dict(self._reasons),
+                           "history": {k: {"calls": v["calls"], "ok": v["ok"],
+                                           "failed": dict(v["failed"]), "from_cache": v["from_cache"]}
+                                       for k, v in self._history.items()}}
         self._attempts = 0
         self._ok = 0
         self._reasons = {}
+        self._history = {}
 
     @property
     def feed_down(self) -> bool:
@@ -163,6 +190,7 @@ class MultiTimeframeBars:
 
     def _from_cache(self, symbol: str, label: str, reason: str) -> Optional[pd.DataFrame]:
         self.health.reason(reason)
+        self.health.history_failed(OPENALGO_INTERVAL[label], reason)
         self._last_fail = reason
         path = self._cache_path(symbol, label)
         if path is None or not path.exists():
@@ -174,6 +202,7 @@ class MultiTimeframeBars:
         if not isinstance(df, pd.DataFrame) or df.empty:
             return None
         self.health.reason("served_from_cache")
+        self.health.history_from_cache(OPENALGO_INTERVAL[label])
         return df
 
     # ---- loading -------------------------------------------------------------------------------
@@ -182,9 +211,10 @@ class MultiTimeframeBars:
         days = LOOKBACK_DAYS.get(label, DEFAULT_LOOKBACK_DAYS)
         start = (now - timedelta(days=days)).date().isoformat()
         end = now.date().isoformat()
+        interval = OPENALGO_INTERVAL[label]
+        self.health.history_call(interval)  # counted per interval: "5m" also covers the 75m/125m builds
         try:
-            reply = self._reader.history(self._key, symbol, self._exchange,
-                                         OPENALGO_INTERVAL[label], start, end)
+            reply = self._reader.history(self._key, symbol, self._exchange, interval, start, end)
         except Exception:  # noqa: BLE001 - timeout or network error: fall back, never guess
             return self._from_cache(symbol, label, "timeout_or_error")
         if not isinstance(reply, dict) or reply.get("status") != "success":
@@ -196,6 +226,7 @@ class MultiTimeframeBars:
             df = aggregate_session(df.iloc[:-1], AGGREGATE_MINUTES[label])  # drop the 5m bar still forming
             if df is None:
                 return self._from_cache(symbol, label, "no_bars")
+        self.health.history_ok(interval)
         self._save_cache(symbol, label, df)
         return df
 

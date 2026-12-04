@@ -27,13 +27,29 @@ class ExchangeBars:
     # A one-sided book at the open used to lock the symbol to one exchange for the day.
     LISTING_TTL_SECONDS = 300.0
 
+    # 2026-12-04 (owner choice A): when a fresh lookup finds no usable quote, a symbol keeps the exchange it
+    # was last seen on TODAY for this long. Only a failed lookup falls back to it; a real answer always wins.
+    # Same trading day only, so yesterday's listing is never used.
+    LISTING_GRACE_SECONDS = 1800.0
+
     def __init__(self, bars_by_exchange: Dict[str, object], listing: Listing,
                  mono: Callable[[], float] = time.monotonic) -> None:
         self._by_exchange = dict(bars_by_exchange)
         self._listing = listing
         self._mono = mono  # for the time a listing lookup takes (see bars())
         self._cache: Dict[str, tuple] = {}  # symbol -> (listing, epoch when recorded)
+        self._last_good: Dict[str, tuple] = {}  # symbol -> (listing, epoch, date) of the last real answer
         self.last_reason = ""  # why the last bars() call gave None (for the skip log)
+
+    def _grace_listing(self, symbol: str, stamp: float, now: datetime) -> Optional[str]:
+        """The last real listing for this symbol if it is from today and within the grace window, else None."""
+        hit = self._last_good.get(symbol)
+        if hit is None:
+            return None
+        value, when, day = hit
+        if day != now.date() or not 0.0 <= stamp - when <= self.LISTING_GRACE_SECONDS:
+            return None
+        return value if value in self._by_exchange else None
 
     def _exchange_for(self, symbol: str, now: datetime, exchange: Optional[str]) -> Optional[str]:
         if exchange is not None:
@@ -48,9 +64,10 @@ class ExchangeBars:
             # A failed check is retried on the next read; only a real answer is held for the TTL.
             if value is not None:
                 self._cache[symbol] = (value, stamp)
+                self._last_good[symbol] = (value, stamp, now.date())
             else:
                 self._cache.pop(symbol, None)
-                return None
+                return self._grace_listing(symbol, stamp, now)
         return self._cache[symbol][0] if self._cache[symbol][0] in self._by_exchange else None
 
     def bars(self, symbol: str, now: datetime, exchange: Optional[str] = None):
