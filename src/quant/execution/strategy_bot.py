@@ -479,6 +479,7 @@ class StrategyBot:
         pre_gate: Optional[PreGate] = None,
         pnl_store: Optional[PnlStore] = None,
         feed_health=None,
+        history_feed=None,
         live_gate: Optional[Callable[[], Tuple[bool, List[str]]]] = None,
         stops=None,
         broker_held: Optional[Callable[[str, str], Optional[int]]] = None,
@@ -613,6 +614,9 @@ class StrategyBot:
         # Quote-feed health. One counter per symbol; a latched PAUSED symbol blocks
         # new entries for that symbol only. Exits are never blocked by it.
         self.feed_health = feed_health if feed_health is not None else FeedHealthBook()
+        # MultiTimeframeBars shared with the strategies. Its per-interval history counts are closed and
+        # logged once per cycle (close_history_cycle). None = not counted (paper runner, tests).
+        self._history_feed = history_feed
         self._executor = PovExecutor(
             gate=self._child_gate, sender=sender, api_key=api_key, audit=audit, pov=cfg.pov,
             on_refused=self._alert,
@@ -634,6 +638,20 @@ class StrategyBot:
 
     def _log(self, kind: str, **payload: Any) -> None:
         self._audit.append(kind, payload)
+
+    def close_history_cycle(self) -> None:
+        """Close the history-call counter for the cycle just run and log it as ``history_feed``.
+
+        Counts only; it never changes a trade decision. Never raises: a logging problem must not stop the loop.
+        """
+        if self._history_feed is None:
+            return
+        try:
+            summary = self._history_feed.finish_cycle()
+        except Exception as exc:  # noqa: BLE001 - counting must never stop the loop
+            self._log("history_feed_error", error=repr(exc))
+            return
+        self._log("history_feed", **summary)
 
     def _alert(self, level: str, message: str) -> None:
         self._log("alert", level=level, message=message)
@@ -2081,6 +2099,7 @@ def run_loop(bot: StrategyBot, *, clock: Callable[[], datetime], sleep: Callable
             raise
         except Exception as exc:
             bot._log("cycle_error", error=repr(exc))
+        bot.close_history_cycle()
         done += 1
         if max_cycles is None or done < max_cycles:
             sleep(bot.cfg.interval_minutes * 60)

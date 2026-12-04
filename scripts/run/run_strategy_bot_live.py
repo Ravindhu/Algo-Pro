@@ -374,6 +374,7 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
         peg_verifier=peg_verifier,
         vwap_tick=vwap_tick if cfg.pov_mode == "peg_band_buyer" else None,
         strategies=[_paper._make_strategy(n, _paper._strategy_params(bot_cfg_path), feed) for n in cfg.strategies],
+        history_feed=feed,  # per-interval history counts, logged once per cycle (history_feed audit entry)
         bars=ExchangeBars(
             {"NSE": LiveBars(readonly, api_key),
              "BSE": LiveBars(readonly, api_key, exchange="BSE")},
