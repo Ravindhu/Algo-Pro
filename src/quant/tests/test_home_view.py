@@ -143,3 +143,58 @@ def test_screener_rows_carry_price_from_metrics(tmp_path):
     out = home_view.read_screener(path)
     prices = {r["symbol"]: r["price"] for r in out["rows"]}
     assert prices == {"AAA": 123.46, "BBB": None}
+
+
+def _write(path, payload):
+    import json
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return path
+
+
+def test_auto_row_price_comes_from_the_bot_screen_not_the_saved_run(tmp_path):
+    # Regression (2026-12-04): the saved Screener.in run has no price, so the auto row stayed blank.
+    # The bot's latest.json carries the live LTP each cycle and must be the price the panel shows.
+    saved = _write(tmp_path / "last_screen.json", {"as_of": "2026-12-04T15:35:58", "results": [
+        {"symbol": "CGCL", "selected": True, "reason": "r", "price": None}]})
+    bot_file = _write(tmp_path / "latest.json", {"as_of": "2026-12-04T15:40:00+05:30", "results": [
+        {"symbol": "CGCL", "selected": True, "price": 215.18, "price_source": "ltp", "source": "screener"}]})
+    view = home_view.read_screener(saved)
+    out = home_view.arrange_candidates(view, [], home_view.bot_screen(bot_file))
+    assert out["rows"][0]["price"] == 215.18
+    assert out["rows"][0]["price_as_of"] == "2026-12-04T15:40:00+05:30"
+
+
+def test_rows_follow_the_bot_trigger_order_and_unseen_rows_go_last(tmp_path):
+    saved = _write(tmp_path / "last_screen.json", {"as_of": "x", "results": [
+        {"symbol": "AAA", "selected": True, "reason": "r"},
+        {"symbol": "BBB", "selected": True, "reason": "r"},
+        {"symbol": "CCC", "selected": True, "reason": "r"},
+    ]})
+    bot_file = _write(tmp_path / "latest.json", {"as_of": "x", "results": [
+        {"symbol": "CCC", "selected": True, "price": 3.0},
+        {"symbol": "AAA", "selected": True, "price": 1.0},
+    ]})
+    out = home_view.arrange_candidates(home_view.read_screener(saved), [], home_view.bot_screen(bot_file))
+    assert [r["symbol"] for r in out["rows"]] == ["CCC", "AAA", "BBB"]
+
+
+def test_manual_symbol_is_listed_with_its_bot_price_even_when_not_in_the_saved_run(tmp_path):
+    saved = _write(tmp_path / "last_screen.json", {"as_of": "x", "results": []})
+    bot_file = _write(tmp_path / "latest.json", {"as_of": "x", "results": [
+        {"symbol": "INFY", "selected": True, "price": 1171.3, "source": "manual"},
+    ]})
+    out = home_view.arrange_candidates(home_view.read_screener(saved), ["INFY", "TCS"],
+                                       home_view.bot_screen(bot_file))
+    rows = {r["symbol"]: r for r in out["rows"]}
+    assert rows["INFY"]["status"] == "manual" and rows["INFY"]["price"] == 1171.3
+    assert rows["TCS"]["status"] == "manual" and rows["TCS"]["price"] is None
+    assert out["state"] == "ok" and out["count"] == 2
+
+
+def test_missing_bot_screen_keeps_the_saved_price_and_does_not_raise(tmp_path):
+    saved = _write(tmp_path / "last_screen.json", {"as_of": "x", "results": [
+        {"symbol": "AAA", "selected": True, "reason": "r", "metrics": {"current_price": 9.5}}]})
+    out = home_view.arrange_candidates(home_view.read_screener(saved), [],
+                                       home_view.bot_screen(tmp_path / "absent.json"))
+    assert out["rows"][0]["price"] == 9.5
+    assert "price_as_of" not in out["rows"][0]

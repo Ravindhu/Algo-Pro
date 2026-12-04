@@ -90,3 +90,17 @@ def test_limits_endpoint_refuses_the_budget_owned_rupee_caps():
     start = text.index('@app.post("/api/limits")')
     body = text[start:text.index('@app.', start + 10)]
     assert "BUDGET_OWNED_LIMITS" in body and "% of capital in Trade setup" in body
+
+
+def test_capital_sits_in_the_dashboard_block_next_to_invested():
+    text = PAGE.read_text(encoding="utf-8")
+    assert 'id="capital"' not in text, "capital moved out of the header"
+    invested = text.index('id="eq-invested"')
+    capital = text.index('id="eq-capital"')
+    assert 0 < capital - invested < 200, "Capital should sit right after Invested"
+
+
+def test_miro_map_header_button_is_gone_but_flow_popup_keeps_the_map_tab():
+    text = PAGE.read_text(encoding="utf-8")
+    assert 'id="mirobtn"' not in text and "mirobtn" not in text
+    assert 'data-mtab="map"' in text and 'id="flowbtn"' in text
