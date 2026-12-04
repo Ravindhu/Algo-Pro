@@ -35,6 +35,7 @@ import math
 import pathlib
 import sys
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, Optional
 
@@ -48,6 +49,7 @@ from quant.data.live_bars import LiveBars  # noqa: E402
 from quant.data.exchange_bars import ExchangeBars  # noqa: E402
 from quant.execution.exchange_router import listing_exchange, quote_from_reply, quote_reply_from_depth, usable_quote  # noqa: E402
 from quant.execution.openalgo_client import OpenAlgoClient, http_transport  # noqa: E402
+from quant.monitor.clock import check_clock, sntp_time  # noqa: E402
 
 #: OpenAlgo's depth call opens a mStock WebSocket and waits for a frame. Measured 2026-12-04: 12.6 s for
 #: a good answer, and its own loop can wait about 30 s. The old 10 s client timeout cut every call, so
@@ -198,6 +200,30 @@ def _live_sender(client, cfg, sandbox: bool = False):
 from quant.execution.strategy_bot import read_screen as _read_screen  # noqa: E402
 
 
+#: 2026-12-04: the compliance gate runs before every live order. A good NTP answer is reused for this long;
+#: a refusal is always asked again, so a skewed clock stops orders at once.
+CLOCK_CHECK_TTL_S = 60.0
+
+
+def make_clock_check(*, fetch: Callable[[], float] = lambda: sntp_time("pool.ntp.org"), audit=None,
+                     ttl_s: float = CLOCK_CHECK_TTL_S, clock: Callable[[], float] = time.monotonic):
+    """NTP clock check for ComplianceGate. Only a passing result is kept, for ttl_s seconds."""
+    held: Dict[str, Any] = {}
+
+    def check() -> dict:
+        now = clock()
+        if held and now - held["at"] < ttl_s:
+            return held["res"]
+        res = check_clock(fetch, audit=audit)
+        if res.get("ok"):
+            held.update(at=now, res=res)
+        else:
+            held.clear()
+        return res
+
+    return check
+
+
 def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_key: str,
                    transport: Callable = http_transport, reader=None,
                    startup_fn: Callable = _live_checks.startup_checks,
@@ -242,7 +268,8 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
 
     client = OpenAlgoClient(
         base_url, transport, mode="analyze" if sandbox else "live",
-        compliance=ComplianceGate(ComplianceConfig(audit_dir=str(state_dir))),
+        compliance=ComplianceGate(ComplianceConfig(audit_dir=str(state_dir)),
+                                  clock_check=make_clock_check(audit=audit)),
         # Item E (2026-12-01): the process must hold bot.lock before any order is sent.
         require_trading_lock=require_trading_lock,
     )

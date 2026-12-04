@@ -12,7 +12,8 @@ Read only. Every method returns None when the exchange is unknown or its feed is
 """
 from __future__ import annotations
 
-from datetime import datetime
+import time
+from datetime import datetime, timedelta
 from typing import Callable, Dict, Optional
 
 #: ``listing(symbol) -> "NSE" | "BSE" | None``
@@ -26,10 +27,13 @@ class ExchangeBars:
     # A one-sided book at the open used to lock the symbol to one exchange for the day.
     LISTING_TTL_SECONDS = 300.0
 
-    def __init__(self, bars_by_exchange: Dict[str, object], listing: Listing) -> None:
+    def __init__(self, bars_by_exchange: Dict[str, object], listing: Listing,
+                 mono: Callable[[], float] = time.monotonic) -> None:
         self._by_exchange = dict(bars_by_exchange)
         self._listing = listing
+        self._mono = mono  # for the time a listing lookup takes (see bars())
         self._cache: Dict[str, tuple] = {}  # symbol -> (listing, epoch when recorded)
+        self.last_reason = ""  # why the last bars() call gave None (for the skip log)
 
     def _exchange_for(self, symbol: str, now: datetime, exchange: Optional[str]) -> Optional[str]:
         if exchange is not None:
@@ -50,8 +54,18 @@ class ExchangeBars:
         return self._cache[symbol][0] if self._cache[symbol][0] in self._by_exchange else None
 
     def bars(self, symbol: str, now: datetime, exchange: Optional[str] = None):
+        started = self._mono()
         ex = self._exchange_for(symbol, now, exchange)
-        return None if ex is None else self._by_exchange[ex].bars(symbol, now)
+        if ex is None:
+            self.last_reason = ("no listing: NSE and BSE quotes both unusable" if exchange is None
+                                else f"exchange {exchange} not routed")
+            return None
+        # 2026-12-04: `now` is the time the read began. A listing lookup can take ~10 s (depth fallback), and
+        # the bar reader must judge freshness at the time it actually reads, or the new bar looks like the future.
+        now = now + timedelta(seconds=max(0.0, self._mono() - started))
+        df = self._by_exchange[ex].bars(symbol, now)
+        self.last_reason = str(getattr(self._by_exchange[ex], "last_reason", "") or "")
+        return df
 
     def daily_stats(self, symbol: str, now: datetime, exchange: Optional[str] = None) -> Optional[Dict[str, float]]:
         ex = self._exchange_for(symbol, now, exchange)
