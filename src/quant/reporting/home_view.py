@@ -129,6 +129,70 @@ def read_screener(path: Optional[Path] = None, *,
             "note": "" if rows else "The last screener run selected no names."}
 
 
+BOT_SCREEN_PATH = ROOT / "data" / "screened" / "latest.json"
+
+
+def bot_screen(path: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
+    """The bot's own screen (``latest.json``), keyed by symbol, in the bot's trigger order.
+
+    The bot rebuilds this file every cycle with a fresh broker LTP and keeps the rows in the
+    order it trades them (``read_screen`` in strategy_bot). The Screener.in run saves no price,
+    so the panel reads both price and order from here. Missing or unreadable gives {}.
+    """
+    target = BOT_SCREEN_PATH if path is None else Path(path)
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(payload, dict):
+        return {}
+    as_of = str(payload.get("as_of") or "")[:40] or None
+    out: Dict[str, Dict[str, Any]] = {}
+    for index, row in enumerate(payload.get("results") or []):
+        if not isinstance(row, dict):
+            continue
+        symbol = str(row.get("symbol") or "").strip().upper()
+        if symbol and symbol not in out:
+            out[symbol] = {"order": index, "price": _price(row), "as_of": as_of}
+    return out
+
+
+def arrange_candidates(view: Dict[str, Any], manual: List[str],
+                       bot: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    """Screener panel rows in the bot's trigger order (owner request 2026-12-04).
+
+    * Each row gets the bot's live price when the bot has one. The saved Screener.in price is the fallback.
+    * Owner manual symbols are always listed, even when the Screener.in run does not name them.
+    * Rows the bot has not seen today go after the bot rows, keeping their own order.
+    """
+    rows = [dict(r) for r in view.get("rows", [])]
+    manual_set = {str(s).strip().upper() for s in manual if str(s).strip()}
+    listed = {r.get("symbol") for r in rows}
+    for row in rows:
+        if row.get("symbol") in manual_set:
+            row["status"] = "manual"
+    added = 0
+    for symbol in manual:
+        ticker = str(symbol).strip().upper()
+        if ticker and ticker not in listed:
+            rows.append({"symbol": ticker, "status": "manual", "reason": "", "price": None})
+            listed.add(ticker)
+            added += 1
+    for row in rows:
+        seen = bot.get(row.get("symbol") or "")
+        if seen and seen.get("price") is not None:
+            row["price"] = seen["price"]
+            row["price_as_of"] = seen.get("as_of")
+    rows.sort(key=lambda r: (0, bot[r["symbol"]]["order"]) if r.get("symbol") in bot else (1, 0))
+    out = dict(view)
+    out["rows"] = rows[:MAX_ROWS]
+    out["count"] = int(view.get("count", 0)) + added
+    if rows and view.get("state") in ("not_run", "empty", "error"):
+        out["state"] = "ok"
+        out["note"] = ""
+    return out
+
+
 def _ticker_for(symbol: str, lookup: Callable[[str], Optional[str]]) -> str:
     """Broker ticker for a screener symbol. NSE symbols pass through unchanged.
 

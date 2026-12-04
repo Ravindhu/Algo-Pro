@@ -197,6 +197,9 @@ def load_state(paths: Dict[str, Path], last_prices: Optional[Dict[str, float]] =
     # Home page: screener list (last saved run) and portfolio analysis (Blue Engine NAV store). Read-only.
     overview["screener"] = home_view.read_screener()
     overview["manual_symbols"] = manual_symbols.read(paths.get("manual_symbols", MANUAL_SYMBOLS_PATH))  # owner-entered (2026-11-27)
+    # Live bot price and the bot's trigger order (2026-12-04): before the A switch filters the rows.
+    overview["screener"] = home_view.arrange_candidates(overview["screener"], overview["manual_symbols"],
+                                                        home_view.bot_screen())
     source_state = source_mode.read(paths.get("source_mode", SOURCE_MODE_PATH))
     use_manual, use_screener = source_mode.effective(source_state)
     overview["screener_source"] = {**source_state, "use_manual": use_manual, "use_screener": use_screener}
