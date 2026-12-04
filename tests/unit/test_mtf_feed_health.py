@@ -51,6 +51,12 @@ def test_feed_down_after_three_empty_cycles():
     assert feed.health.feed_down
 
 
+def test_closed_frames_names_the_failed_timeframe_and_reason():
+    feed = MultiTimeframeBars(ErrorReader(), "key", TF)
+    assert feed.closed_frames("TCS", NOW) is None
+    assert feed.last_reason == "mtf:bad_status"
+
+
 def test_idle_cycle_is_not_empty():
     health = FeedHealth()
     health.end_cycle()

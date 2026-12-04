@@ -46,6 +46,10 @@ class SequenceStrategy:
     def signal(self, df) -> Optional[dict]:
         return None  # needs the three timeframes, so the bot calls signal_for instead
 
+    def feed_reason(self) -> str:
+        """Why the last cycle_for call had no bars (e.g. "mtf:bad_status"). Empty when the bars were fine."""
+        return str(getattr(self._feed, "last_reason", "") or "")
+
     def cycle_for(self, symbol: str, now: datetime, allocation_pct: Optional[float] = None) -> Optional[CycleView]:
         """allocation_pct (percent of equity) overrides the configured symbol allocation for this symbol."""
         frames = self._feed.closed_frames(symbol, now)

@@ -1135,7 +1135,10 @@ class StrategyBot:
             self._log("strategy_error", strategy=strat.name, symbol=sym, error=repr(exc))
             return
         if view is None or not view.results:
-            self._log("cycle_status", strategy=strat.name, symbol=sym, status="no_view", mode=None)
+            # feed_reason: why the bars were not usable ("mtf:bad_status" etc.); "" = bars were fine, no setup.
+            feed_reason = strat.feed_reason() if hasattr(strat, "feed_reason") else ""
+            self._log("cycle_status", strategy=strat.name, symbol=sym, status="no_view", mode=None,
+                      feed_reason=feed_reason)
             return
         cur = view.results[-1]
         # One line per strategy and symbol per cycle: why a setup did or did not act.

@@ -126,7 +126,12 @@ class MultiTimeframeBars:
             self._cache_dir.mkdir(parents=True, exist_ok=True)
         # Per-minute memo: the same symbol and label is fetched once per minute, not once per call.
         self._memo: Dict[tuple, Optional[pd.DataFrame]] = {}
+        self._memo_reason: Dict[tuple, str] = {}  # why a memoised load gave None (same minute)
         self._memo_minute: Optional[datetime] = None
+        # Why the last closed_frames call gave None, e.g. "mtf:bad_status" (for the cycle log).
+        # Empty after a call that gave frames. Per call, so each symbol's reason is its own.
+        self.last_reason = ""
+        self._last_fail = ""
 
     # ---- memo (item 4) -------------------------------------------------------------------------
 
@@ -134,6 +139,7 @@ class MultiTimeframeBars:
         minute = now.replace(second=0, microsecond=0)
         if minute != self._memo_minute:
             self._memo.clear()
+            self._memo_reason.clear()
             self._memo_minute = minute
 
     # ---- disk fallback (item 6) ----------------------------------------------------------------
@@ -157,6 +163,7 @@ class MultiTimeframeBars:
 
     def _from_cache(self, symbol: str, label: str, reason: str) -> Optional[pd.DataFrame]:
         self.health.reason(reason)
+        self._last_fail = reason
         path = self._cache_path(symbol, label)
         if path is None or not path.exists():
             return None
@@ -196,11 +203,16 @@ class MultiTimeframeBars:
         self._roll_memo(now)
         key = (symbol, label, now.date())
         if key not in self._memo:
+            self._last_fail = ""
             self._memo[key] = self._load(symbol, label, now)
+            self._memo_reason[key] = self._last_fail
+        else:
+            self._last_fail = self._memo_reason.get(key, "")  # the reason of the load this minute
         return self._memo[key]
 
     def _fail(self, reason: str) -> None:
         self.health.reason(reason)
+        self._last_fail = reason
         return None
 
     def _closed(self, symbol: str, label: str, now: datetime) -> Optional[pd.DataFrame]:
@@ -242,10 +254,13 @@ class MultiTimeframeBars:
     def closed_frames(self, symbol: str, now: datetime) -> Optional[Dict[str, pd.DataFrame]]:
         """{"mtf": df, "htf": df, "ltf": df} with closed bars only, or None if any feed is unusable."""
         self.health.attempt()
+        self.last_reason = ""
         out: Dict[str, pd.DataFrame] = {}
         for role in ROLES:
+            self._last_fail = ""
             df = self._closed(symbol, self._labels[role], now)
             if df is None:
+                self.last_reason = f"{role}:{self._last_fail or 'no_reason'}"
                 return None
             out[role] = df
         self.health.ok()
