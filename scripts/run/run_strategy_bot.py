@@ -16,7 +16,7 @@ import argparse
 import pathlib
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, time as dtime
 from typing import Any, Callable, Optional, Tuple
 
 import yaml
@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from quant.audit.log import AuditLog  # noqa: E402
 from quant.core.config import RiskLimits  # noqa: E402
+from quant.core.time_ist import naive_ist  # noqa: E402
 from quant.execution.openalgo_client import OpenAlgoClient, PaperBroker, http_transport  # noqa: E402
 from quant.execution.readonly_client import OpenAlgoReadOnly  # noqa: E402
 from quant.execution.strategy_bot import load_bot_config, BotConfig, BotRefused, PaperSender, StrategyBot  # noqa: E402
@@ -40,8 +41,40 @@ from quant.notify.alerts import Alerts  # noqa: E402
 from quant.risk.controls import HaltHandler  # noqa: E402
 from quant.risk.gate import RiskState  # noqa: E402
 from quant.risk.kill_switch import KillSwitch  # noqa: E402
+from quant.risk.squareoff import MIS_PRODUCTS  # noqa: E402
 
 STOP_FLAG = "stop.flag"
+#: End-of-session stop rules (IST), owner-approved 2026-12-04. Checked in this order:
+#:   1. Open MIS after MIS_SQUARE_OFF: the bot squares it off, then the runner stops (never before flat).
+#:   2. Flat after FLAT_STOP: stop.
+#:   3. Open CNC at EMPTY_STOP (market close): keep managing its stop and target until then, then stop
+#:      and log a normal overnight CNC notice (not a CRITICAL unmanaged-position error).
+#:   4. Otherwise (before 15:30): keep running.
+MIS_SQUARE_OFF = dtime(15, 15)
+FLAT_STOP = dtime(15, 25)
+EMPTY_STOP = dtime(15, 30)
+OVERNIGHT_CNC = "overnight CNC held"
+
+
+def end_of_session_stop(now: dtime, positions, mis_squared_off: bool = False) -> Optional[str]:
+    """Reason to stop the runner now, or None to keep running. Rules are in the module header.
+
+    positions: the bot's open positions (values with a .product attribute). A blank product (saved before
+    the field existed) counts as held overnight, i.e. not MIS.
+    mis_squared_off: True when an MIS position was open at or after MIS_SQUARE_OFF earlier in this run.
+    The runner stops once that MIS is flat. Any MIS still open keeps the runner alive, so the bot's
+    square-off can close it.
+    """
+    products = [str(getattr(p, "product", "") or "").strip().upper() for p in positions]
+    if any(code in MIS_PRODUCTS for code in products):
+        return None  # rule 1: the bot squares MIS off first; never stop while it is open
+    if mis_squared_off and not products:
+        return "MIS squared off after 15:15"  # rule 1: square off, then stop
+    if not products and now >= FLAT_STOP:
+        return "flat after 15:25"  # rule 2
+    if products and now >= EMPTY_STOP:
+        return OVERNIGHT_CNC  # rule 3: CNC left at market close; the caller logs a notice, not a CRITICAL
+    return None  # rule 4
 
 
 def _strategy_params(bot_cfg_path) -> dict:
@@ -148,20 +181,46 @@ SCREEN_REFRESH_EVERY_SECONDS = 300  # the bot refuses a screen older than 10 min
 def run(bot: StrategyBot, audit: AuditLog, *, state_dir, clock: Callable[[], datetime] = now_ist,
         sleep: Callable[[float], None] = time.sleep, max_cycles: Optional[int] = None,
         refresh: Optional[Callable[[datetime], Any]] = None,
-        refresh_every_seconds: float = SCREEN_REFRESH_EVERY_SECONDS) -> int:
-    """Run cycles until max_cycles or the stop flag. An error in one cycle is logged; the loop goes on.
+        refresh_every_seconds: float = SCREEN_REFRESH_EVERY_SECONDS,
+        session_end: bool = True) -> int:
+    """Run cycles until max_cycles, the stop flag, or an end-of-session rule. An error in one cycle is logged; the loop goes on.
 
     refresh (optional): called before a cycle when refresh_every_seconds have passed since the last
     refresh (and once at the start). It rewrites the screen file. A refresh error is audited and never
     stops the loop; the screen then goes stale and the bot stops NEW entries after its 10-minute limit.
+
+    session_end: apply end_of_session_stop() (IST rules). False = no session-end stop.
     """
     stop = pathlib.Path(state_dir) / STOP_FLAG
     done = 0
     failures = 0  # consecutive cycles that raised (audit fix 3, 2026-11-26)
     last_refresh: Optional[datetime] = None
+
+    mis_late = False  # an MIS position was open at or after MIS_SQUARE_OFF in this run
+
+    def session_reason() -> Optional[str]:
+        nonlocal mis_late
+        if not session_end:
+            return None
+        now_t = naive_ist(clock()).time()
+        positions = list(getattr(bot, "_positions", {}).values())
+        if now_t >= MIS_SQUARE_OFF and any(
+                str(getattr(p, "product", "") or "").strip().upper() in MIS_PRODUCTS for p in positions):
+            mis_late = True
+        return end_of_session_stop(now_t, positions, mis_squared_off=mis_late)
+
     while max_cycles is None or done < max_cycles:
         if stop.exists():
             audit.append("runner_stopped", {"reason": "stop flag", "cycles": done})
+            break
+        reason = session_reason()
+        if reason is not None:
+            if reason == OVERNIGHT_CNC:
+                # Normal end-of-day notice. CNC is held overnight with its broker stop; not a CRITICAL error.
+                held = sorted(getattr(bot, "_positions", {}).keys())
+                audit.append("overnight_cnc_notice", {"positions": held, "count": len(held),
+                                                      "note": "CNC held overnight; exits managed on the next run"})
+            audit.append("runner_stopped", {"reason": f"session end: {reason}", "cycles": done})
             break
         if refresh is not None:
             now = clock()
@@ -193,6 +252,8 @@ def run(bot: StrategyBot, audit: AuditLog, *, state_dir, clock: Callable[[], dat
         for i in range(int(bot.cfg.interval_minutes * 60)):  # sleep 1 s at a time so STOP is quick
             if stop.exists():
                 break
+            if session_reason() is not None:
+                break  # the top of the loop audits the session-end stop
             if tick is not None and i % poll_s == 0:
                 try:
                     tick(clock())
