@@ -46,7 +46,7 @@ from quant.core.calendar import TradingCalendar  # noqa: E402
 from quant.core.config import RiskLimits  # noqa: E402
 from quant.data.live_bars import LiveBars  # noqa: E402
 from quant.data.exchange_bars import ExchangeBars  # noqa: E402
-from quant.execution.exchange_router import listing_exchange, quote_from_reply  # noqa: E402
+from quant.execution.exchange_router import listing_exchange, quote_from_reply, quote_reply_from_depth, usable_quote  # noqa: E402
 from quant.execution.openalgo_client import OpenAlgoClient, http_transport  # noqa: E402
 
 #: OpenAlgo's depth call opens a mStock WebSocket and waits for a frame. Measured 2026-12-04: 12.6 s for
@@ -280,9 +280,21 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
 
     depth_source = DepthProvider(depth_cache, lambda sym: readonly.depth(api_key, sym, _depth_exchange(sym)))
 
+    def _quote_reply(sym: str, exchange: str):
+        """Best bid and ask on one exchange: the quotes reply, or the depth top of book when quotes has none.
+
+        2026-12-04: OpenAlgo's quotes for mStock send bid = ask = 0, so no symbol was ever listed and no bars
+        were read. Depth carries the real top of book. An unusable quote still counts as no quote (fail closed).
+        """
+        reply = readonly.quotes(api_key, sym, exchange)
+        if usable_quote(quote_from_reply(reply)):
+            return reply
+        return quote_reply_from_depth(readonly.depth(api_key, sym, exchange))
+
     def _listing(sym: str):
-        ex = listing_exchange(quote_from_reply(readonly.quotes(api_key, sym, "NSE")),
-                              quote_from_reply(readonly.quotes(api_key, sym, "BSE")))  # slice 4: NSE-listed first
+        # slice 4: NSE-listed first. BSE is asked only when NSE has no usable quote (a depth call is ~10 s).
+        nse = quote_from_reply(_quote_reply(sym, "NSE"))
+        ex = listing_exchange(nse, None if usable_quote(nse) else quote_from_reply(_quote_reply(sym, "BSE")))
         if ex is not None:
             listed_on[sym] = ex
         return ex
@@ -331,7 +343,7 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
         vwap_provider=vwap_book.vwap,
         buyer_share_provider=vwap_book.buyer_share,
         depth_provider=depth_source,
-        quote_provider=lambda sym, exchange: readonly.quotes(api_key, sym, exchange),  # slice 2: exchange choice
+        quote_provider=_quote_reply,  # slice 2: exchange choice (quotes, then depth top of book)
         peg_verifier=peg_verifier,
         vwap_tick=vwap_tick if cfg.pov_mode == "peg_band_buyer" else None,
         strategies=[_paper._make_strategy(n, _paper._strategy_params(bot_cfg_path), feed) for n in cfg.strategies],
