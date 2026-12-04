@@ -60,6 +60,29 @@ def quote_from_reply(reply) -> Quote:
     return Quote(bid=data.get("bid"), ask=data.get("ask"))
 
 
+def quote_reply_from_depth(reply) -> dict:
+    """A quote-shaped reply built from one OpenAlgo /depth reply: best bid = bids[0], best ask = asks[0].
+
+    2026-12-04: OpenAlgo's /quotes for mStock returns bid = ask = 0, so every symbol looked unlisted and
+    no bars were read. The depth reply carries the real top of book. Anything missing gives an error reply
+    (fail closed); the caller's usable-quote check then decides.
+    """
+    if not isinstance(reply, dict) or reply.get("status") != "success":
+        return {"status": "error"}
+    data = reply.get("data")
+    if not isinstance(data, dict):
+        return {"status": "error"}
+    bids, asks = data.get("bids"), data.get("asks")
+    bid = bids[0].get("price") if isinstance(bids, list) and bids and isinstance(bids[0], dict) else None
+    ask = asks[0].get("price") if isinstance(asks, list) and asks and isinstance(asks[0], dict) else None
+    return {"status": "success", "data": {"bid": bid, "ask": ask}}
+
+
+def usable_quote(q: Quote) -> bool:
+    """True when the quote has a positive bid and ask that are not crossed (the owner's fail-closed rule)."""
+    return _usable_ask(q) is not None
+
+
 def _usable_ask(q: Optional[Quote]) -> Optional[float]:
     if q is None:
         return None
