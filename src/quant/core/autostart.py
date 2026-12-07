@@ -27,7 +27,7 @@ OPENALGO_PORT = 5000
 DASHBOARD_FORWARD_PORT_TAG = f"-{DASHBOARD_PORT}."  # Codespace forwarded host: name-8050.app.github.dev
 
 
-def openalgo_dashboard_url(host_header: Optional[str], scheme: str = "http") -> str:
+def openalgo_dashboard_url(host_header: Optional[str]) -> str:
     """The OpenAlgo dashboard address on the same host the owner used for the dashboard.
 
     Windows and Ubuntu: the owner opened localhost:8050 or 127.0.0.1:8050, so OpenAlgo is at the
@@ -39,9 +39,10 @@ def openalgo_dashboard_url(host_header: Optional[str], scheme: str = "http") -> 
     if not host:
         return OPENALGO_DASHBOARD_URL
     if DASHBOARD_FORWARD_PORT_TAG in host:
-        return f"{scheme}://{host.replace(DASHBOARD_FORWARD_PORT_TAG, f'-{OPENALGO_PORT}.', 1)}/dashboard"
+        # Forwarded hosts are HTTPS (the forwarder terminates TLS). OpenAlgo itself serves plain HTTP.
+        return f"https://{host.replace(DASHBOARD_FORWARD_PORT_TAG, f'-{OPENALGO_PORT}.', 1)}/dashboard"
     hostname = host.rsplit(":", 1)[0] if host.rsplit(":", 1)[-1].isdigit() else host
-    return f"{scheme}://{hostname}:{OPENALGO_PORT}/dashboard"
+    return f"http://{hostname}:{OPENALGO_PORT}/dashboard"
 
 
 def openalgo_handoff_cookie(jar: Any) -> Optional[str]:

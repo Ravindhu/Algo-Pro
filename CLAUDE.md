@@ -1,9 +1,4 @@
 # Project Engineering & Agent Governance (`CLAUDE.md`)
-
-> **To run the algo, read [docs/Agent/runalgo.md](docs/Agent/runalgo.md) first.** It has the start, stop and safety steps.
-
-All development, refactoring, UI design, and testing in this repository must strictly follow the imported specification files below.
-
 ## Core Execution & Context Efficiency
 @docs/TOKEN_OPTIMIZATION_RULES.md
 @docs/ROADMAP_RULES.md
@@ -25,6 +20,7 @@ All development, refactoring, UI design, and testing in this repository must str
 1. **Plan First:** Before modifying code, inspect only the relevant files using targeted search/line ranges and verify alignment with `docs/ARCHITECTURE_RULES.md` and `docs/ROADMAP_RULES.md`.
 2. **Apply Minimal Diffs:** Edit existing files surgically without rewriting unrelated sections.
 3. **Verify Before Finishing:** Run affected tests (`docs/TESTING_RULES.md`) and ensure zero secret leaks (`docs/LOG_RULES.md`) before reporting completion.
+4. **Recommended High Priority Fix with explanation :** 
 
 ## graphify
 
@@ -37,3 +33,7 @@ Rules:
 - Never read graphify-out/graph.json directly into context. It is about 60 MB. Query it only through graphify tools (`query`, `path`, `explain`, `section`, `god-nodes`, `affected`).
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
 - A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
+
+- **Language:** Always reply in clear, simple Indian English .
+
+- **Language:** Always reply in clear, simple Indian English.

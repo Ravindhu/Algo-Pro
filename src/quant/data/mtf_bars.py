@@ -291,6 +291,10 @@ class MultiTimeframeBars:
             return closed
         # 75m/125m frames come back already without the forming bar and with complete buckets only
         closed = df if label in AGGREGATE_MINUTES else df.iloc[:-1]  # the last row is the bar still forming
+        # 2026-12-07: the vendor can publish the NEXT bar's row a few seconds before its start. Then the
+        # row before the last one still has its end in the future and the whole set was refused as
+        # "stale" (age < 0). A bar is closed only when its end is at or before `now`, so keep those only.
+        closed = closed[closed.index + pd.Timedelta(minutes=MINUTES[label]) <= pd.Timestamp(now)]
         if len(closed) < MIN_BARS:
             return self._fail("too_few_bars")
         closed_end = closed.index[-1] + timedelta(minutes=MINUTES[label])

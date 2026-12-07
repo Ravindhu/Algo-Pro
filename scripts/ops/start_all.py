@@ -207,6 +207,31 @@ def kill_tree(pid: int) -> bool:
             return False
 
 
+def docker_containers_on_port(port: int) -> List[str]:
+    """Names of running Docker containers that publish ``port`` on the host.
+
+    docker-proxy runs as root, so ``ss`` cannot name it without sudo. Asking Docker
+    directly is the reliable way to see that a container (not a plain process) owns the port.
+    """
+    if not docker_available():
+        return []
+    try:
+        out = subprocess.run(
+            ["docker", "ps", "--filter", f"publish={port}", "--format", "{{.Names}}"],
+            capture_output=True, text=True, timeout=30).stdout
+    except (subprocess.SubprocessError, OSError):
+        return []
+    return [name.strip() for name in out.splitlines() if name.strip()]
+
+
+def _confirm(question: str) -> bool:
+    """y/N prompt. No console (stdin closed) counts as no."""
+    try:
+        return input(question).strip().lower() == "y"
+    except EOFError:
+        return False
+
+
 def free_ports(force: bool, autostart_mode: bool = False) -> bool:
     """Free every port we need. Returns False if one could not be freed.
 
@@ -224,6 +249,28 @@ def free_ports(force: bool, autostart_mode: bool = False) -> bool:
             say(f"  [info] port {port} already in use - kept (service skipped if it answers)")
         return True
 
+    # Ports held by a Docker container: stop that container (start_openalgo brings it back).
+    holders = {p: docker_containers_on_port(p) for p in busy}
+    containers = sorted({name for names in holders.values() for name in names})
+    if containers:
+        warn(f"Docker container(s) hold the ports: {containers}")
+        if not force and not _confirm(f"    stop container(s) {containers}? [y/N] "):
+            fail("port(s) left in use by Docker - cannot start (pass --force to stop them)")
+            return False
+        for name in containers:
+            if subprocess.call(["docker", "stop", name], timeout=180,
+                               stdout=subprocess.DEVNULL) == 0:
+                ok(f"stopped container {name}")
+            else:
+                fail(f"could not stop container {name}")
+                return False
+        time.sleep(1.5)
+        busy = {p: port_owners(p) for p in ports}
+        busy = {p: pids for p, pids in busy.items() if port_in_use(p) or pids}
+        if not busy:
+            ok("ports 5000 / 8050 / 8765 freed")
+            return True
+
     for port, pids in busy.items():
         warn(f"port {port} in use by PID(s) {pids or 'unknown'}")
         if not pids:
@@ -231,8 +278,7 @@ def free_ports(force: bool, autostart_mode: bool = False) -> bool:
                  f"free it manually (netstat -ano | findstr :{port})")
             return False
         if not force:
-            answer = input(f"    kill PID {pids} on port {port}? [y/N] ").strip().lower()
-            if answer != "y":
+            if not _confirm(f"    kill PID {pids} on port {port}? [y/N] "):
                 fail(f"port {port} left in use - cannot start")
                 return False
         for pid in pids:

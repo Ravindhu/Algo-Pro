@@ -3,14 +3,14 @@
 # live_enabled: true here, plus every start gate. Owner enabled live in commit c818caa (2026-11-25).
 # The live data source must be approved in config/data_sources.yaml.
 # Live orders are sent only while the OpenAlgo analyzer (sandbox) is OFF (2026-11-25; LiveApproval removed).
-mode: paper                  # paper | analyze | live. SET TO PAPER 2026-11-27 until live blockers are fixed (fix/live-blockers-2026-11-27)
-live_enabled: false
+mode: live                   # paper | analyze | live. Owner set live 2026-12-03 (analyzer ON = orders stay in OpenAlgo sandbox)
+live_enabled: true
 # Entries are LIMIT orders this many basis points above the last close (audit fix 6, 2026-11-15).
 # Exits and broker stops are never limited. Owner may change it (0 < x <= 200).
 entry_max_slippage_bps: 20
 interval_minutes: 5          # one slice per parent per cycle
 pov: 0.1
-pov_mode: peg_band_buyer   # default. Entries: VWAP band sets the rate, buyer share sets the volume, bounded peg LIMIT at best bid + tick. Exits always fixed. Any missing input falls back to fixed (pov x full bar volume). 'fixed' = pov x full bar volume only. See docs/POV_MODES_IMPLEMENTATION_2026-11-16.md
+pov_mode: fixed   # owner 2026-12-03: depth unavailable from mstock, so entries size fixed (pov x full bar volume). Was peg_band_buyer. # Previous default: peg_band_buyer. Entries: VWAP band sets the rate, buyer share sets the volume, bounded peg LIMIT at best bid + tick. Exits always fixed. Any missing input falls back to fixed (pov x full bar volume). 'fixed' = pov x full bar volume only. See docs/POV_MODES_IMPLEMENTATION_2026-11-16.md
 # pov_band:               # used only when pov_mode: band; defaults shown
 #   vwap_ceiling_pct: 0.5   # HALT above VWAP + this %
 #   vwap_floor_pct: 3.0     # passthrough below VWAP - this %

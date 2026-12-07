@@ -365,15 +365,25 @@ def build_live_bot(*, bot_cfg_path, limits_path, state_dir, base_url: str, api_k
 
     tf = _paper.load_timeframes(settings_path or _live_checks.SETTINGS_FILE)
     feed = _paper.MultiTimeframeBars(readonly, api_key, tf) if all(tf.values()) else None
+    # Same cycle caps as run_strategy_bot.build_bot. Without them the bot builds no per-symbol allocation,
+    # so tree orders fail closed (tree_no_allocation) even though the strategies emit tree decisions.
+    from quant.engines.alpha.strategies.risk_ladder import load_cycle_settings
+    cycle_cfg = load_cycle_settings(settings_path or _live_checks.SETTINGS_FILE)
     bot = StrategyBot(
         cfg=cfg,
+        cycle_loss_ceiling=cycle_cfg["loss_ceiling"],
+        cycle_portfolio_loss_ceiling=cycle_cfg["portfolio_loss_ceiling"],
+        cycle_symbol_allocation_pct=cycle_cfg["symbol_allocation_pct"],
         vwap_provider=vwap_book.vwap,
         buyer_share_provider=vwap_book.buyer_share,
         depth_provider=depth_source,
         quote_provider=_quote_reply,  # slice 2: exchange choice (quotes, then depth top of book)
         peg_verifier=peg_verifier,
         vwap_tick=vwap_tick if cfg.pov_mode == "peg_band_buyer" else None,
-        strategies=[_paper._make_strategy(n, _paper._strategy_params(bot_cfg_path), feed) for n in cfg.strategies],
+        # Sizing equity = the fixed live capital cap (same idea as the paper runner's paper capital). Without it
+        # the tree path refuses every order (equity None). Fixed for the run: it does not follow broker cash.
+        strategies=[_paper._make_strategy(n, _paper._strategy_params(bot_cfg_path), feed, equity=float(cap))
+                    for n in cfg.strategies],
         history_feed=feed,  # per-interval history counts, logged once per cycle (history_feed audit entry)
         bars=ExchangeBars(
             {"NSE": LiveBars(readonly, api_key),

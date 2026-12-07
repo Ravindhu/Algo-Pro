@@ -203,8 +203,10 @@ def test_openalgo_dashboard_url_follows_the_host_the_owner_used():
     assert openalgo_dashboard_url("localhost:8050") == "http://localhost:5000/dashboard"
     assert openalgo_dashboard_url("127.0.0.1:8050") == "http://127.0.0.1:5000/dashboard"
     assert openalgo_dashboard_url("myhost") == "http://myhost:5000/dashboard"
+    # VS Code / proxy may pass a forwarded https scheme for localhost: OpenAlgo is still plain http
+    assert openalgo_dashboard_url("localhost") == "http://localhost:5000/dashboard"
     # Codespace: forwarded name-8050 host becomes name-5000, over the forwarded scheme
-    assert (openalgo_dashboard_url("fuzzy-abc-8050.app.github.dev", "https")
+    assert (openalgo_dashboard_url("fuzzy-abc-8050.app.github.dev")
             == "https://fuzzy-abc-5000.app.github.dev/dashboard")
     # No host header: the old fixed address
     assert openalgo_dashboard_url(None) == "http://127.0.0.1:5000/dashboard"

@@ -229,6 +229,8 @@ def test_rejected_broker_stop_is_placed_again_next_cycle(tmp_path):
     bot = _bot(tmp_path, stops=stops)
     p = _parent(bot, qty=10)
     bot._record_fill(p, 10, {"avg_price": 100.0})
+    # 2026-12-04: a lost stop is placed again only when the broker still holds the position.
+    bot._broker_held = lambda sym, ex: 10
     stops.status_reply = {"order_status": "rejected", "avg_price": None}
     bot._check_broker_stops()
     assert ("stop", p.key) in bot._faults
