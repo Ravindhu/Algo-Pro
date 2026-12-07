@@ -98,7 +98,7 @@ def _result(events=(), mode="target", target=104.2, status="open"):
 
 
 def _view(result, newest):
-    return CycleView(results=[result], newest_ltf_time=newest, atr=1.0)
+    return CycleView(results=[result], newest_ltf_time=newest, atr=1.0, hm_buy_ok=True)
 
 
 def _limits():
@@ -475,7 +475,7 @@ def test_unfilled_shares_carry_from_a_closed_htf_ocl_into_the_next_one(tmp_path)
         return r
 
     r1_open = res(HTF_KEY, "open", [("aggressive", "A", 100.0, T_NEW)])
-    strat = ScriptedCycle("scripted", [CycleView(results=[r1_open], newest_ltf_time=T_NEW, atr=1.0)])
+    strat = ScriptedCycle("scripted", [CycleView(results=[r1_open], newest_ltf_time=T_NEW, atr=1.0, hm_buy_ok=True)])
     bot, audit = _bot(tmp_path, strat, bars=SmallBars(), symbol_allocation=4.0)
     bot.cycle(NOW)
     assert _child_qtys(audit) == [100]
@@ -484,7 +484,7 @@ def test_unfilled_shares_carry_from_a_closed_htf_ocl_into_the_next_one(tmp_path)
 
     r1_done = res(HTF_KEY, "htf_invalidated", [("aggressive", "A", 100.0, T_NEW)])
     r2_open = res(K2, "open", [("aggressive", "B", 99.0, T_NEXT)])
-    strat.views = [CycleView(results=[r1_done, r2_open], newest_ltf_time=T_NEXT, atr=1.0)]
+    strat.views = [CycleView(results=[r1_done, r2_open], newest_ltf_time=T_NEXT, atr=1.0, hm_buy_ok=True)]
     bot.cycle(NOW + timedelta(minutes=10))
     assert "mtf_carry" in [k for k, _ in audit.records]
     assert bot._mtf_carry == {} or sum(bot._mtf_carry.values()) == 0  # consumed by the new order
@@ -510,12 +510,12 @@ def test_carry_is_not_consumed_when_the_new_touch_is_refused(tmp_path):
         return r
 
     strat = ScriptedCycle("scripted", [CycleView(results=[res(HTF_KEY, "open", [("aggressive", "A", 100.0, T_NEW)])],
-                                                 newest_ltf_time=T_NEW, atr=1.0)])
+                                                 newest_ltf_time=T_NEW, atr=1.0, hm_buy_ok=True)])
     bot, audit = _bot(tmp_path, strat, bars=SmallBars(), symbol_allocation=4.0)
     bot.cycle(NOW)
     strat.views = [CycleView(results=[res(HTF_KEY, "htf_invalidated", [("aggressive", "A", 100.0, T_NEW)]),
                                       res(K2, "open", [("aggressive", "B", 99.0, T_NEXT)])],
-                             newest_ltf_time=T_NEXT, atr=1.0)]
+                             newest_ltf_time=T_NEXT, atr=1.0, hm_buy_ok=True)]
     bot.cycle(NOW + timedelta(minutes=10))
     assert bot._mtf_carry.get(str(HTF_KEY)) == 368  # still waiting in the pool
     assert _child_qtys(audit) == [100]  # nothing new was sent
@@ -604,3 +604,25 @@ def test_a_symbol_without_fresh_bars_is_audited_as_skipped(tmp_path):
     bot.cycle(NOW)
     skipped = [p for k, p in audit.records if k == "symbol_skipped"]
     assert skipped and skipped[0]["reason"] == "no fresh bars"
+
+
+def test_hm_gate_blocks_new_buy_touch_when_mtf_or_htf_fails(tmp_path):
+    # Hilega-Milega buy rule (owner 2026-12-07): a touch with hm_buy_ok False sends nothing and is audited.
+    view = CycleView(results=[_result(events=[("aggressive", "A", 100.0, T_NEW)])],
+                     newest_ltf_time=T_NEW, atr=1.0, hm_buy_ok=False)
+    strat = ScriptedCycle("scripted", [view])
+    bot, audit = _bot(tmp_path, strat, bars=SmallBars(), symbol_allocation=4.0)
+    bot.cycle(NOW)
+    assert _child_qtys(audit) == []
+    assert _key() not in bot._parents
+    assert any(k == "hm_gate_blocked" for k, _ in audit.records)
+
+
+def test_hm_gate_passing_lets_the_same_buy_touch_send(tmp_path):
+    view = CycleView(results=[_result(events=[("aggressive", "A", 100.0, T_NEW)])],
+                     newest_ltf_time=T_NEW, atr=1.0, hm_buy_ok=True)
+    strat = ScriptedCycle("scripted", [view])
+    bot, audit = _bot(tmp_path, strat, bars=SmallBars(), symbol_allocation=4.0)
+    bot.cycle(NOW)
+    assert _child_qtys(audit), "the control case must send with the gate passing"
+    assert not any(k == "hm_gate_blocked" for k, _ in audit.records)

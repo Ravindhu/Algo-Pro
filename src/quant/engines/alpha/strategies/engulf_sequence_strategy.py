@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import List, Optional, Tuple
 
+from quant.engines.alpha.indicators.hilega_milega import buy_ready as hm_buy_ready
 from quant.engines.alpha.indicators.indicators import atr as atr_series
 from quant.engines.alpha.strategies.cycle import CycleResult, run_cycles
 from quant.engines.alpha.strategies.owner_patterns import SEQUENCE_KINDS, sequence_signal
@@ -22,6 +23,9 @@ class CycleView:
     results: List[CycleResult]
     newest_ltf_time: object
     atr: Optional[float]
+    # Hilega-Milega buy rule on the newest closed MTF and HTF bars. None = not computed, and the bot
+    # takes no new buy touch (fail closed).
+    hm_buy_ok: Optional[bool] = None
 
 
 class SequenceStrategy:
@@ -76,8 +80,10 @@ class SequenceStrategy:
                              aggressive_share=self.aggressive_share)
         if not results or len(ltf) == 0:
             return None
+        hm_ok = (hm_buy_ready(mtf["close"].tolist()) and hm_buy_ready(htf["close"].tolist()))
         return CycleView(results=results, newest_ltf_time=ltf.index[-1],
-                         atr=float(atr_val) if atr_val is not None and atr_val > 0 else None)
+                         atr=float(atr_val) if atr_val is not None and atr_val > 0 else None,
+                         hm_buy_ok=hm_ok)
 
     def signal_for(self, symbol: str, df, now: datetime) -> Optional[dict]:
         frames = self._feed.closed_frames(symbol, now)

@@ -68,6 +68,23 @@ def ema(values: Sequence[Optional[float]], period: int) -> List[Optional[float]]
     return out
 
 
+def buy_ready(closes: Sequence[float], *, rsi_period: int = 9, ema_period: int = 3,
+              oversold: float = 30.0) -> bool:
+    """True when the newest bar passes the bullish rule: RSI above its EMA and RSI at/below oversold.
+
+    Fails closed (False) when there is too little history or a bad value in the series.
+    """
+    try:
+        rsi = hilega_milega_rsi(closes, rsi_period=rsi_period)
+    except (ValueError, TypeError):
+        return False
+    signal = ema(rsi, ema_period)
+    r, e = rsi[-1], signal[-1]
+    if r is None or e is None:
+        return False
+    return r > e and r <= oversold
+
+
 def atr(highs: Sequence[float], lows: Sequence[float],
         closes: Sequence[float], period: int = 14) -> List[Optional[float]]:
     """Average True Range (Wilder-style simple average).

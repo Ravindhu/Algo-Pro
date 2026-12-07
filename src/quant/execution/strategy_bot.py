@@ -1235,6 +1235,10 @@ class StrategyBot:
                 continue
             if kind not in ("aggressive", "conservative"):
                 continue
+            if view.hm_buy_ok is not True:
+                # Hilega-Milega buy rule (owner 2026-12-07): MTF and HTF must both pass. No new buy touch then.
+                self._log("hm_gate_blocked", key=key, trigger=kind, ocl=ocl_id, time=str(t))
+                continue
             dec = None
             fraction = None
             if tree_idx is not None:
