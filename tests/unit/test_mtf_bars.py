@@ -118,3 +118,19 @@ def test_bad_label_is_refused():
 def test_missing_api_key_is_refused():
     with pytest.raises(ValueError):
         MultiTimeframeBars(_good_reader(), "", LABELS)
+
+
+def test_vendor_early_next_bar_does_not_make_feed_stale():
+    """2026-12-07 regression: vendor published the 10:48 row while the bot clock read 10:47:41.
+    The 10:45 bar (ends 10:48) is not closed yet, so the last closed HTF bar is 10:42. Used to be
+    refused as 'stale' because its end was in the future (age < 0)."""
+    now = datetime(2026, 12, 7, 10, 47, 41)
+    htf = _intraday(40, datetime(2026, 12, 7, 10, 48), 3)   # last row 10:48 = published early
+    ltf = _intraday(40, datetime(2026, 12, 7, 10, 45), 5)
+    day = _daily(40, datetime(2026, 12, 6)) + [{"datetime": "2026-12-07 00:00:00", "open": 99.0,
+                                                 "high": 101.0, "low": 98.0, "close": 100.0, "volume": 1.0}]
+    feed = MultiTimeframeBars(_Reader({"3m": htf, "5m": ltf, "D": day}), "key",
+                              {"mtf": "1d", "htf": "3m", "ltf": "5m"})
+    out = feed.closed_frames("AFFLE", now)
+    assert out is not None, feed.last_reason
+    assert out["htf"].index[-1] == datetime(2026, 12, 7, 10, 42)

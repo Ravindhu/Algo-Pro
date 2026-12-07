@@ -129,7 +129,11 @@ def _spawn_supervisor(*, mode: str, pid_path: Path, log_path: Path, supervisor: 
     pid_path.parent.mkdir(parents=True, exist_ok=True)
     with open(log_path, "ab") as log:
         log.write(f"\n--- manual start ({mode}) {time.strftime('%Y-%m-%d %H:%M:%S')} ---\n".encode())
-        kwargs = {"stdout": log, "stderr": log, "stdin": subprocess.DEVNULL, "cwd": str(ROOT)}
+        # PYTHONUNBUFFERED: stdout is a file here, so Python would block-buffer the supervisor's and
+        # bot's prints. The log then looked silent while the engine ran (2026-12-07 finding).
+        env = {**os.environ, "PYTHONUNBUFFERED": "1"}
+        kwargs = {"stdout": log, "stderr": log, "stdin": subprocess.DEVNULL, "cwd": str(ROOT),
+                  "env": env}
         if os.name == "nt":
             kwargs["creationflags"] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | NEW_PROCESS_GROUP
         else:
