@@ -1050,11 +1050,29 @@ def create_app(paths: Optional[Dict[str, Path]] = None):
         denied = owner_denied(request)
         if denied is not None:
             return denied
-        from quant.data.screen_refresh import owner_signin_job
+        from quant.data.screen_refresh import make_screen_refresher, owner_signin_job
+        from quant.execution.openalgo_client import OpenAlgoClient as _Client, http_transport as _http
+        from quant.execution.readonly_client import OpenAlgoReadOnly
+        from quant.monitor.paper_loop import now_ist
 
         actor = signed_in(request) or ACTOR
         source = ROOT / "data" / "screened" / "last_screen.json"
-        result = owner_signin_job(actor, paths["audit"], source, every_minutes=0)
+        # Live pages (no 6 h cache), then the bot's own band and ASM/GSM check into latest.json,
+        # so the next bot cycle and this panel both use the same verified list.
+        api_key = _Client.api_key_from_env()
+        refresher = None
+        if api_key:
+            bot_refresh = make_screen_refresher(
+                OpenAlgoReadOnly(os.environ.get("OPENALGO_URL", "http://127.0.0.1:5000"), _http),
+                api_key, source=source, target=ROOT / "data" / "screened" / "latest.json",
+                manual_path=ROOT / "data" / "screened" / "manual_symbols.json",
+                mode_path=ROOT / "data" / "screened" / "source_mode.json")
+            refresher = lambda: bot_refresh(now_ist())  # noqa: E731
+        result = owner_signin_job(actor, paths["audit"], source, every_minutes=0,
+                                  fresh=True, refresh=refresher)
+        if refresher is None:
+            result["screen_file"] = {"exit_code": 1, "reason": "OPENALGO_API_KEY not set; "
+                                     "the bot will refresh on its next cycle"}
         return JSONResponse(result)
 
     @app.post("/api/screener/manual")

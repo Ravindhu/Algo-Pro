@@ -106,3 +106,28 @@ def test_dashboard_shows_the_scraped_candidates(tmp_path, monkeypatch):
     assert panel["state"] == "ok"
     assert [r["symbol"] for r in panel["rows"]] == ["INFY"]
     assert panel["rows"][0]["price"] == 1500.5
+
+
+def test_owner_refresh_also_runs_the_bot_screen_check_after_a_good_scrape(tmp_path):
+    """Refresh button: scrape, then the bot's band/ASM check into latest.json, in one call."""
+    audit, source = tmp_path / "a.jsonl", tmp_path / "last_screen.json"
+    ran = []
+
+    def refresh():
+        ran.append(1)
+        return {"exit_code": 0, "selected": 5}
+
+    out = sr.owner_signin_job("Owner", audit, source, every_minutes=0, session_runner=_session_ok,
+                              scrape=lambda: {"ok": True, "count": 5}, refresh=refresh)
+    assert ran == [1]
+    assert out["screen_file"] == {"exit_code": 0, "selected": 5}
+    assert any("screener_bot_screen_after_refresh" in line for line in audit.read_text().splitlines())
+
+
+def test_owner_refresh_skips_the_bot_check_when_the_scrape_failed(tmp_path):
+    audit, source = tmp_path / "a.jsonl", tmp_path / "last_screen.json"
+    ran = []
+    out = sr.owner_signin_job("Owner", audit, source, every_minutes=0, session_runner=_session_ok,
+                              scrape=lambda: {"ok": False, "reason": "screen down"},
+                              refresh=lambda: ran.append(1) or {"exit_code": 0})
+    assert ran == [] and "screen_file" not in out

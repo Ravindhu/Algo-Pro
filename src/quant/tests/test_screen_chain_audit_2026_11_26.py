@@ -127,7 +127,7 @@ def test_scraper_feeds_the_engine_its_own_config_file(tmp_path, monkeypatch):
     assert payload["ok"] is True
     # The file's own keys survive ...
     assert seen.get("source") == "screen"
-    assert "max_symbols" in seen and seen.get("max_symbols") == 250
+    assert "max_symbols" in seen and seen.get("max_symbols") == 600
     assert "min_interval_ms" in seen          # transport limits are not lost
     # ... and only enrichment is switched off for the bot's refresh path.
     assert seen["enrich"] is False

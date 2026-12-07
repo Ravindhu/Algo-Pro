@@ -44,7 +44,7 @@ class ScreenerEngine(BaseEngine):
           "sectors": ["IN02/IN0201"],      # sector slugs for source="sector"
           "screen_id": null, "screen_slug": null,
           "symbols": ["RELIANCE", "TCS"],  # for source="symbols"
-          "max_symbols": 250,
+          "max_symbols": 600,
           "min_interval_ms": 400,
           "cache_ttl_ms": 21600000,
           "cache_dir": null,               # null -> blue_engine/screener/cache
@@ -109,7 +109,7 @@ class ScreenerEngine(BaseEngine):
                 self.screen_id = self.screen_id or match.group(1)
                 self.screen_slug = self.screen_slug or match.group(2)
 
-        self.max_symbols = int(self.config.get("max_symbols", 250))
+        self.max_symbols = int(self.config.get("max_symbols", 600))
         self.max_pages = int(self.config.get("max_pages", 40))
         self.include_all_pages = bool(self.config.get("include_all_pages", True))
         #: Enrich screen rows with statements for the downstream valuation stage.

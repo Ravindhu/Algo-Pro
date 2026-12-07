@@ -298,8 +298,8 @@ def _ws_band_lookup(symbols: List[str], api_key: str) -> Any:
 
 
 def make_screener_scraper(*, source, env_file=None,
-                          run_engine: Optional[Callable[[], Dict[str, Any]]] = None
-                          ) -> Callable[[], Dict[str, Any]]:
+                          run_engine: Optional[Callable[[], Dict[str, Any]]] = None,
+                          fresh: bool = False) -> Callable[[], Dict[str, Any]]:
     """Build the callable that refreshes ``last_screen.json`` from screener.in.
 
     Two jobs, in this order:
@@ -311,6 +311,7 @@ def make_screener_scraper(*, source, env_file=None,
         source: where ``last_screen.json`` is written (``data/screened/``).
         env_file: the .env holding the session cookie. Defaults to the repository root.
         run_engine: test seam. Returns a screener payload; defaults to the real engine.
+        fresh: fetch live pages, not the 6 h cache (the owner Refresh button sets this).
 
     Returns:
         A zero-argument callable returning ``{ok, reason, count, session}``. Never raises.
@@ -329,7 +330,12 @@ def make_screener_scraper(*, source, env_file=None,
 
         # ---- 2. the saved screen ---------------------------------------------------- #
         try:
-            payload = (run_engine or _run_screener_engine)()
+            if run_engine is not None:
+                payload = run_engine()
+            elif fresh:
+                payload = _run_screener_engine(fresh=True)
+            else:
+                payload = _run_screener_engine()
         except Exception as exc:  # noqa: BLE001 - report, never crash the loop
             result["reason"] = f"screener engine raised {type(exc).__name__}"
             return result
@@ -339,8 +345,10 @@ def make_screener_scraper(*, source, env_file=None,
             return result
 
         data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
-        selected = data.get("selected") or data.get("symbols") or []
-        result["count"] = len(selected) if isinstance(selected, list) else 0
+        # Count the rows the file will hold: results with the selected flag. The engine's own
+        # "selected"/"symbols" keys are not always a list (2026-12-07 a run reported 0 with 46 saved).
+        result["count"] = sum(1 for r in (data.get("results") or [])
+                              if isinstance(r, dict) and r.get("selected"))
         warnings = payload.get("warnings") or []
         if not (data.get("results") or []) and warnings:
             # Audit 2026-11-27: the engine returns ok=True with an EMPTY payload when the saved screen
@@ -360,7 +368,7 @@ def make_screener_scraper(*, source, env_file=None,
     return scrape
 
 
-def _run_screener_engine() -> Dict[str, Any]:
+def _run_screener_engine(*, fresh: bool = False) -> Dict[str, Any]:
     """Run the saved screen once through the Blue engine. Returns its ``{ok, data, ...}`` payload.
 
     The engine's own config file (``input/screener_engine.json``) is loaded first, because
@@ -393,6 +401,8 @@ def _run_screener_engine() -> Dict[str, Any]:
     cfg["enrich"] = False
     cfg["annual_report_enrichment"] = False
     engine = module.ScreenerEngine(config=cfg)
+    if fresh:
+        engine._get_client().bypass_read_cache = True  # owner Refresh: live pages, not cache
     payload = engine.screen_now()
     return payload if isinstance(payload, dict) else {"ok": False, "error": "engine returned no payload"}
 
@@ -514,7 +524,9 @@ def _screen_timestamp(path: Path) -> float:
 
 def owner_signin_job(actor: str, audit_path, source, *, every_minutes: int = 60,
                      session_runner: Optional[Callable[[], Dict[str, Any]]] = None,
-                     scrape: Optional[Callable[[], Dict[str, Any]]] = None) -> Dict[str, Any]:
+                     scrape: Optional[Callable[[], Dict[str, Any]]] = None,
+                     fresh: bool = False,
+                     refresh: Optional[Callable[[], Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Dashboard OWNER sign-in, one background job (2026-11-27).
 
     1. Refresh the Screener.in session (once a day; reuse otherwise).
@@ -544,11 +556,21 @@ def owner_signin_job(actor: str, audit_path, source, *, every_minutes: int = 60,
         return {"ran": False, "session": session}
 
     try:
-        scrape_fn = scrape or make_screener_scraper(source=source)
+        scrape_fn = scrape or make_screener_scraper(source=source, fresh=fresh)
         result = scrape_fn()
     except Exception as exc:  # noqa: BLE001 - a scrape problem must never break the dashboard
         result = {"ok": False, "reason": f"scrape raised {type(exc).__name__}"}
     audit.append("screener_scrape_after_signin", {
         "ran": True, "ok": bool(result.get("ok")), "count": int(result.get("count") or 0),
         "reason": str(result.get("reason", ""))[:200], "actor": actor})
-    return {"ran": True, "session": session, "scrape": result}
+    out: Dict[str, Any] = {"ran": True, "session": session, "scrape": result}
+    if refresh is not None and result.get("ok"):
+        # Owner Refresh: also run the bot's own band and ASM/GSM check now, so the bot's screen
+        # file (latest.json) is current before the next cycle. Never raises.
+        try:
+            out["screen_file"] = refresh()
+        except Exception as exc:  # noqa: BLE001 - the dashboard must not break on a quote failure
+            out["screen_file"] = {"exit_code": 1, "reason": f"refresh raised {type(exc).__name__}"}
+        audit.append("screener_bot_screen_after_refresh", {
+            "exit_code": out["screen_file"].get("exit_code"), "actor": actor})
+    return out

@@ -267,6 +267,10 @@ class ScreenerClient:
                 data=None, meta=self._meta(login_url), ok=False,
                 error=f"{type(exc).__name__}: {exc}")
 
+    # Owner Refresh button: fetch live pages instead of a cached copy (the cache TTL is 6 h).
+    # Fresh pages are still written to the cache, so later reads benefit.
+    bypass_read_cache: bool = False
+
     def _meta(self, url: str) -> Meta:
         return Meta(
             source_url=url,
@@ -281,7 +285,7 @@ class ScreenerClient:
         ``ApiResponse``.
         """
         key = self.cache.key_for(url)
-        cached = self.cache.get(key)
+        cached = None if self.bypass_read_cache else self.cache.get(key)
         if cached is not None:
             self.stats["cache_hits"] += 1
             return cached, None
@@ -741,18 +745,38 @@ class ScreenerClient:
 
         all_rows = list(first.data["rows"])
         warnings: List[str] = list(first.warnings)
-        available_pages = int(first.data.get("total_pages") or 1)
-        total_pages = min(available_pages, max_pages)
-        if available_pages > max_pages:
-            warnings.append(
-                f"screen has {available_pages} pages, capped at {max_pages}; "
-                "results are incomplete")
-        for p in range(page + 1, total_pages + 1):
+        # Page 1's pagination block can list only page 1 even when the screen has more
+        # pages (seen 2026-12-07: page 1 said 1 page, page 2 said 12). So do not trust
+        # total_pages alone: walk forward until a page comes back empty, and dedupe by
+        # company symbol because the screen order can shift between page loads.
+        seen = {str(r.get("_symbol") or "") for r in all_rows}
+        highest_page_link = int(first.data.get("total_pages") or 1)
+        p = page + 1
+        while p <= max_pages:
             res = fetch_page(p)
             if not res.ok or not res.data:
                 warnings.append(f"Failed to fetch page {p}: {res.error}")
-                continue
-            all_rows.extend(res.data.get("rows") or [])
+                break
+            highest_page_link = max(highest_page_link,
+                                    int(res.data.get("total_pages") or 1))
+            rows = res.data.get("rows") or []
+            added = 0
+            for r in rows:
+                key = str(r.get("_symbol") or "")
+                if key and key in seen:
+                    continue
+                seen.add(key)
+                all_rows.append(r)
+                added += 1
+            # Stop on an empty page, or on a page with no new symbols: Screener serves the
+            # last page again for page numbers past the end.
+            if added == 0:
+                break
+            p += 1
+        if highest_page_link > max_pages:
+            warnings.append(
+                f"screen has {highest_page_link} pages, capped at {max_pages}; "
+                "results are incomplete")
 
         merged = dict(first.data)
         merged["rows"] = all_rows

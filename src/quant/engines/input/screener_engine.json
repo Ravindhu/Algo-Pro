@@ -24,7 +24,7 @@
     "screen_url": null,
 
     "_caps_help": "Polite limits. The scraper is bounded on purpose - see polite_limits() in the engine output.",
-    "max_symbols": 250,
+    "max_symbols": 600,
     "max_pages": 40,
     "include_all_pages": true,
 

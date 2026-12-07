@@ -32,7 +32,7 @@ SCREEN_PATHS = (
     ROOT / "data" / "screened" / "last_screen.json",
     ROOT / "src" / "quant" / "engines" / "screener" / "last_screen.json",
 )
-MAX_ROWS = 250       # = screener max_symbols, so every screened row shows (was 50, 2026-12-07)
+MAX_ROWS = 600       # = screener max_symbols, so every screened row shows (was 250, 2026-12-07)
 CACHE_S = 60.0       # the NAV store changes once a day; no need to re-read every poll
 
 _analysis_cache: Dict[str, Any] = {"at": None, "value": None}
