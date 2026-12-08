@@ -1,0 +1,3522 @@
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    
+    <title>
+  Deep Value Investing
+ - Screener</title>
+    
+
+    
+    <script async
+            event-user="free"
+            
+            
+            data-domain="screener.in"
+            src="https://plausible.screener.in/js/script.pageview-props.tagged-events.js"></script>
+    <script>window.plausible = window.plausible || function () { (window.plausible.q = window.plausible.q || []).push(arguments) }</script>
+
+    <!-- FONT -->
+    <link rel="stylesheet" href="https://cdn-static.screener.in/inter/inter.c622a5e75782.css" />
+    <link rel="stylesheet" href="https://cdn-static.screener.in/fontello/css/fontello.54394f40e883.css?v=3" />
+
+    <!-- CSS -->
+    <link rel="stylesheet" href="https://cdn-static.screener.in/css/normalize.a2444750a947.css" media="all">
+    <link rel="stylesheet" href="https://cdn-static.screener.in/css/skeleton.f4999822e641.css" media="all">
+    <link rel="stylesheet" href="https://cdn-static.screener.in/css/custom.69711dbd99ab.css" media="all">
+
+    
+    
+    <link rel="canonical"
+          href="https://www.screener.in/screens/3540392/deep-value-investing/">
+    
+      <meta name="description" content="Algo Pro Screnner Stock List · 562 stocks including Timken India, Coal India, Kirl. Brothers, Nava.">
+    
+
+    
+    
+    
+    
+
+    <meta name="author" content="Mittal Analytics Private Limited">
+
+    <!-- PWA manifest -->
+    <meta name="theme-color"
+          content="#fff"
+          media="(prefers-color-scheme: light)">
+    <meta name="theme-color"
+          content="#222530"
+          media="(prefers-color-scheme: dark)">
+    <link rel="manifest" href="/static/manifest.json">
+
+    <!-- favicons -->
+    <link rel="apple-touch-icon"
+          sizes="180x180"
+          href="https://cdn-static.screener.in/favicon/apple-touch-icon.b6e5f24bf7d3.png">
+    <link rel="icon"
+          type="image/png"
+          sizes="32x32"
+          href="https://cdn-static.screener.in/favicon/favicon-32x32.00205914303a.png">
+    <link rel="icon"
+          type="image/png"
+          sizes="16x16"
+          href="https://cdn-static.screener.in/favicon/favicon-16x16.2b35594b2f33.png">
+    <link rel="mask-icon"
+          href="https://cdn-static.screener.in/favicon/safari-pinned-tab.adbe3ed3c5ad.svg"
+          color="#8ED443">
+    <meta name="msapplication-TileColor" content="#da532c">
+  </head>
+
+  <body class="light flex-column">
+    
+      <nav class="u-full-width no-print">
+        <div id="mobile-search"><div class="has-addon left-addon dropdown-typeahead">
+  <i class="addon icon-search"></i>
+  <input
+    aria-label="Search for a company"
+    type="search"
+    autocomplete="off"
+    spellcheck="false"
+    placeholder="Search for a company"
+    class="u-full-width"
+    
+    data-company-search="true">
+</div>
+</div>
+
+<ul class="bottom-menu-bar hide-from-tablet-landscape">
+  
+    <li class="">
+      <a href="/">
+        <i class="icon-news"></i>
+        <br>
+        Feed
+      </a>
+    </li>
+  
+
+  <li class="">
+    <a href="/explore/">
+      <i class="icon-screens"></i>
+      <br>
+      Screens
+    </a>
+  </li>
+
+  <li>
+    <button type="button"
+            onclick="MobileMenu.toggleSearch(this)"
+            class="round height-48 button-primary"
+            title="Search">
+      <i class="icon-search" style="font-size: 18px"></i>
+    </button>
+  </li>
+
+  <li>
+    <button class="button-plain" onclick="Modal.showInModal('#nav-tools-menu')">
+      <i class="icon-tools"></i>
+      <br>
+      Tools
+    </button>
+  </li>
+
+  
+    <li class="">
+      <button class="button-plain" onclick="Modal.showInModal('#nav-user-menu')">
+        <i class="icon-user"></i>
+        <br>
+        Account
+      </button>
+    </li>
+  
+</ul>
+
+        <div class="top-nav-holder">
+          <div class="container">
+
+
+
+<div class="layer-holder top-navigation">
+  <div class="layer flex flex-space-between"
+       style="align-items: center;
+              height: 50px">
+    <div class="flex" style="align-items: center">
+      <a href="/" class="logo-holder">
+        <img alt="Screener Logo"
+             class="logo"
+             src="https://cdn-static.screener.in/img/logo-black.f44abb4998d1.svg" />
+      </a>
+
+      <div class="desktop-links" style="margin-left: 48px">
+        <a href="/">
+          
+            Feed
+          
+        </a>
+        <a href="/explore/">Screens</a>
+        <div class="dropdown-menu">
+          <button class="button-plain"
+                  type="button"
+                  onclick="Utils.toggleDropdown(event)">
+            Tools
+            <i class="icon-down"></i>
+          </button>
+          <ul class="dropdown-content flex-column tools-menu"
+              style="width: 350px"
+              id="nav-tools-menu">
+            <li>
+              <a href="/screen/new/"
+                 class="flex flex-align-center flex-gap-16">
+                <div class="bg-stripes square height-56">
+                  <img src="https://cdn-static.screener.in/icons/screens.e960a5daedf9.svg" alt="Create a stock screen">
+                </div>
+                <div>
+                  <div class="font-weight-500 font-size-14">Create a stock screen</div>
+                  <div class="sub font-size-13">Run queries on 10 years of financial data</div>
+                </div>
+              </a>
+            </li>
+            <li class="flex flex-align-center no-hover" style="padding: 4px 0;">
+              <div class="button button-primary premium-indicator flex flex-align-center">
+                <img src="https://cdn-static.screener.in/icons/crown.fb0d2413ee43.svg"
+                     alt="Premium icon"
+                     style="margin-right: 8px">
+                <span>Premium features</span>
+              </div>
+              <hr class="flex-grow" style="padding: 0; margin: 0;">
+            </li>
+            
+              <li>
+                <a href="/ai/?driver=top-nav-tools"
+                   class="flex flex-align-center flex-gap-16">
+                  <div class="bg-stripes square height-56">
+                    <img src="https://cdn-static.screener.in/icons/ai.970ef1d1cabb.svg" alt="Screener AI">
+                  </div>
+                  <div>
+                    <div class="font-weight-500 font-size-14">Screener AI</div>
+                    <div class="sub font-size-13">Extract valuable insights from hundreds of company documents.</div>
+                  </div>
+                </a>
+              </li>
+            
+            <li>
+              <a href="/hs/" class="flex flex-align-center flex-gap-16">
+                <div class="bg-stripes square height-56">
+                  <img src="https://cdn-static.screener.in/icons/export.d623f0029933.svg" alt="Commodity Prices">
+                </div>
+                <div>
+                  <div class="font-weight-500 font-size-14">Commodity Prices</div>
+                  <div class="sub font-size-13">Analyze price trends for 10,000+ commodities over the past 10 years.</div>
+                </div>
+              </a>
+            </li>
+            <li>
+              <a href="/people/"
+                 class="flex flex-align-center flex-gap-16">
+                <div class="bg-stripes square height-56">
+                  <img src="https://cdn-static.screener.in/icons/shares.10acc20cb936.svg"
+                       alt="Search shareholders by name">
+                </div>
+                <div>
+                  <div class="font-weight-500 font-size-14">Search shareholders</div>
+                  <div class="sub font-size-13">Find all companies where a person owns more than 1% of shares.</div>
+                </div>
+              </a>
+            </li>
+            <li>
+              <a href="/announcements/"
+                 class="flex flex-align-center flex-gap-16">
+                <div class="bg-stripes square height-56">
+                  <img src="https://cdn-static.screener.in/icons/loudspeaker.88769927f6eb.svg" alt="Loudspeaker">
+                </div>
+                <div>
+                  <div class="font-weight-500 font-size-14">Company Announcements</div>
+                  <div class="sub font-size-13">
+                    Stay updated. Search, filter and set alerts for the newest disclosures and developments.
+                  </div>
+                </div>
+              </a>
+            </li>
+            
+              <li style="padding: 16px;">
+                <a href="/premium/?driver=top-nav-tools"
+                   class="button button-primary text-align-center"
+                   style="color: var(--white);
+                          padding: 10px 24px">Upgrade to premium</a>
+              </li>
+            
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="show-from-tablet-landscape flex flex-gap-16"
+         style="justify-content: flex-end;
+                flex: 1 1 400px">
+      <div class="search" id="desktop-search">
+        <div class="has-addon left-addon dropdown-typeahead">
+  <i class="addon icon-search"></i>
+  <input
+    aria-label="Search for a company"
+    type="search"
+    autocomplete="off"
+    spellcheck="false"
+    placeholder="Search for a company"
+    class="u-full-width"
+    
+    data-company-search="true">
+</div>
+
+      </div>
+
+      
+        <div id="account-dropdown" class="dropdown-menu">
+          <button class="account" type="button" onclick="Utils.toggleDropdown(event)">
+            <i class="icon-user-line blue-icon"></i>
+            Perumal
+            
+            <i class="icon-down"></i>
+          </button>
+
+          <div class="dropdown-content flex-column font-size-14 font-weight-500"
+               style="right: 0;
+                      width: 154px"
+               id="nav-user-menu">
+            <a href="/user/account/">
+              <i class="icon-settings"></i>
+              Profile
+            </a>
+            <a href="/alerts/">
+              <i class="icon-bell"></i>
+              Alerts
+            </a>
+            <a href="/notebook/">
+              <i class="icon-book-open"></i>
+              Notebook
+            </a>
+            
+            
+              <a href="/premium/?driver=user-nav-dropdown">
+                <i class="icon-crown"></i>
+                Upgrade
+              </a>
+            
+            
+              
+                <a href="/ai/?driver=user-nav-dropdown">
+                  <i class="icon-chat-ai"></i>
+                  Screener AI
+                </a>
+              
+            
+            <hr class="no-hover">
+            <form action="/logout/" method="post" style="padding: 0">
+              <input type="hidden" name="csrfmiddlewaretoken" value="qIkFl8MEMQMHNKXA2KFFjsifk8HKAtocaRtNBcOdeo3C6YukD8bRhLGcJ2WR0ENZ">
+              <button type="submit"
+                      class="button-plain"
+                      style="width: 100%;
+                             padding: 4px 16px">
+                <i class="icon-off"></i>
+                Logout
+              </button>
+            </form>
+          </div>
+        </div>
+      
+    </div>
+  </div>
+</div>
+</div>
+        </div>
+      </nav>
+    
+
+    
+    
+
+    
+      <main class="flex-grow container">
+        
+
+
+  
+    
+    
+    
+
+    
+    
+  
+
+
+
+
+
+
+        
+        <div class="breadcrumb hidden-if-empty"></div>
+        
+
+        
+          
+          <div class="card card-large">
+            
+  <div id="screen-info"
+       class="flex-row flex-space-between flex-gap-8 margin-bottom-16"
+       data-screen-id="3540392">
+    <h1 class="margin-0">
+      
+        Deep Value Investing
+      
+    </h1>
+
+    <div class="flex flex-gap-8 flex-end flex-align-center">
+      
+        
+        
+          <form action="/screen/delete/3540392/" method="POST">
+            <input type="hidden" name="csrfmiddlewaretoken" value="qIkFl8MEMQMHNKXA2KFFjsifk8HKAtocaRtNBcOdeo3C6YukD8bRhLGcJ2WR0ENZ">
+            <button type="submit">
+              <i class="icon-trash"></i> Delete Screen
+            </button>
+          </form>
+        
+
+        
+          <form action="/alerts/add-screen-3540392/" method="POST">
+            <input type="hidden" name="csrfmiddlewaretoken" value="qIkFl8MEMQMHNKXA2KFFjsifk8HKAtocaRtNBcOdeo3C6YukD8bRhLGcJ2WR0ENZ">
+            <button type="submit" class="button-primary">
+              <i class="icon-bell"></i> Get Email Updates
+            </button>
+          </form>
+        
+      
+    </div>
+  </div>
+
+  
+    <div style="max-width: 750px">
+      <p>Algo Pro Screnner Stock List</p>
+      <p class="sub">
+        by <a href="/user/526136/">Perumal</a>
+      </p>
+    </div>
+  
+
+  
+
+  
+    
+
+
+
+
+<div data-messages></div>
+
+<div class="flex-row flex-gap-8 flex-space-between flex-align-center">
+  
+    <div class="sub" data-page-info>
+      562 results found: Showing page 9 of 12
+    </div>
+  
+
+  <div class="flex flex-gap-8 flex-end">
+    
+      <div class="dropdown-filter">
+        <button onclick="toggleIndustryFilter(event)"
+                class="button-small plausible-event-name=Industry+Filter plausible-event-user=free"
+                data-api-url="/api/get/sectors/?page=9&amp;limit=50&amp;url_name=screen&amp;screen_id=3540392&amp;slug_name=deep-value-investing">
+          <i class="icon-industry"></i>
+          Industry
+        </button>
+        <ul class="dropdown-content industry-filter-menu font-size-14">
+        </ul>
+      </div>
+    
+
+    
+      <script src="https://cdn-static.screener.in/js/industry-filter.83955b5afc5f.js"></script>
+    
+
+    
+      <form action="/api/export/screen/?page=9&amp;limit=50&amp;url_name=screen&amp;screen_id=3540392&amp;slug_name=deep-value-investing"
+            method="post"
+            class="hide-on-mobile plausible-event-name=Excel+Screen plausible-event-user=free">
+        <input type="hidden" name="csrfmiddlewaretoken" value="qIkFl8MEMQMHNKXA2KFFjsifk8HKAtocaRtNBcOdeo3C6YukD8bRhLGcJ2WR0ENZ">
+        <button class="button-small tooltip-left"
+                aria-label="Download Results"
+                type="submit"
+                data-tooltip="Download Results">
+          <i class="icon-download"></i>
+          Export
+        </button>
+      </form>
+    
+
+    
+      <a href="/user/columns/?next=/screens/3540392/deep-value-investing/%3Fpage%3D9%26limit%3D50"
+         class="button button-small button-secondary plausible-event-name=Edit+Columns plausible-event-user=free">
+        <i class="icon-cog"></i>
+        Edit Columns
+      </a>
+    
+  </div>
+</div>
+
+<div class="responsive-holder fill-card-width no-scroll-right"
+     data-page-results>
+  
+  
+  
+    
+    <table class="data-table repeated-headers text-nowrap striped mark-visited highlight-on-hover">
+      <tbody>
+        
+          
+            <tr>
+              
+              
+                <th class="text"
+                    scope="colgroup"
+                    >
+                  
+                    <a href="?limit=50&amp;order=asc"
+                       class=""
+                       aria-label="Default Sort">S.No.</a>
+                  
+                </th>
+              
+
+              <th class="text" scope="colgroup">
+                
+                  <a href="?limit=50&amp;sort=name&amp;order=desc"
+                     class=""
+                     aria-label="Sort on company name">Company</a>
+                
+              </th>
+
+              
+                
+                  <th data-tooltip="Current Price" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=current+price&amp;order=desc"
+                         aria-label="Sort on Current Price">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+    <span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.</span>
+    <br>
+  
+  
+  
+  
+  <span ><span >CMP</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Market Capitalization" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=market+capitalization&amp;order=desc"
+                         aria-label="Sort on Market Capitalization">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+    <span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.Cr.</span>
+    <br>
+  
+  
+  
+  
+  <span ><span >Mar Cap</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Book Market Value" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=book+market+value&amp;order=desc"
+                         aria-label="Sort on Book Market Value">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >BMCap</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Price to Earning" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=price+to+earning&amp;order=desc"
+                         aria-label="Sort on Price to Earning">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >P/E</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Industry PE" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=industry+pe&amp;order=desc"
+                         aria-label="Sort on Industry PE">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >Ind PE</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Sales growth 3Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=sales+growth+3years&amp;order=desc"
+                         aria-label="Sort on Sales growth 3Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span class="desc"><span >Sales Var 3Yrs</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Profit growth 3Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=profit+growth+3years&amp;order=desc"
+                         aria-label="Sort on Profit growth 3Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >Profit Var 3Yrs</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="PER to ROE TTM" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=per+to+roe+ttm&amp;order=desc"
+                         aria-label="Sort on PER to ROE TTM">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >PER/ROE TTM</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="PER to ROE 4 Yrs" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=per+to+roe+4+yrs&amp;order=desc"
+                         aria-label="Sort on PER to ROE 4 Yrs">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >PER to ROE5Yrs</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Adj Per to RoE 5 year to Profit Growth" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=adj+per+to+roe+5+year+to+profit+growth&amp;order=desc"
+                         aria-label="Sort on Adj Per to RoE 5 year to Profit Growth">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >Fine tune</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="debtplus" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=debtplus&amp;order=desc"
+                         aria-label="Sort on debtplus">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >debt+</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Price to book value" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=price+to+book+value&amp;order=desc"
+                         aria-label="Sort on Price to book value">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >CMP / BV</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Average return on capital employed 5Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=average+return+on+capital+employed+5years&amp;order=desc"
+                         aria-label="Sort on Average return on capital employed 5Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >ROCE 5Yr</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Average return on equity 5Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=average+return+on+equity+5years&amp;order=desc"
+                         aria-label="Sort on Average return on equity 5Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >ROE 5Yr</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Contingent liabilities" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=contingent+liabilities&amp;order=desc"
+                         aria-label="Sort on Contingent liabilities">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+    <span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.Cr.</span>
+    <br>
+  
+  
+  
+  
+  <span ><span >Cont Liab</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+              
+            </tr>
+          
+
+          <tr data-row-company-id="3426"
+              >
+            
+              <td class="text">401.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/TIMKEN/" target="_blank">Timken India</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>2,963</td><td>22,289</td><td>2,032</td><td>51.1</td><td>51.3</td><td>7%</td><td>1%</td><td>3.74%</td><td>3.04%</td><td>150.05</td><td>0.06</td><td>7.00</td><td>24%</td><td>18%</td><td>182</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="681"
+              >
+            
+              <td class="text">402.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/COALINDIA/consolidated/" target="_blank">Coal India</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>390</td><td>2,40,439</td><td>41,711</td><td>7.2</td><td>21.3</td><td>7%</td><td>-1%</td><td>0.28%</td><td>0.27%</td><td>-1.53</td><td>0.62</td><td>1.87</td><td>55%</td><td>42%</td><td>63,422</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1788"
+              >
+            
+              <td class="text">403.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/KIRLOSBROS/consolidated/" target="_blank">Kirl. Brothers</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>1,586</td><td>12,591</td><td>1,343</td><td>30.8</td><td>38.1</td><td>7%</td><td>19%</td><td>2.10%</td><td>1.95%</td><td>2.05</td><td>0.23</td><td>4.91</td><td>22%</td><td>18%</td><td>306</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="2215"
+              >
+            
+              <td class="text">404.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/NAVA/consolidated/" target="_blank">Nava</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>533</td><td>15,100</td><td>7,134</td><td>16.0</td><td>18.7</td><td>7%</td><td>-14%</td><td>1.57%</td><td>1.34%</td><td>-1.02</td><td>0.33</td><td>1.64</td><td>16%</td><td>15%</td><td>66</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1274192"
+              >
+            
+              <td class="text">405.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/NIACL/consolidated/" target="_blank">New India Assura</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>146</td><td>24,135</td><td>14,190</td><td></td><td>32.9</td><td>7%</td><td>99%</td><td></td><td></td><td></td><td>0.18</td><td>0.85</td><td>2%</td><td>3%</td><td>5,157</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1495"
+              >
+            
+              <td class="text">406.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/INGERRAND/" target="_blank">Ingersoll-Rand</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>3,950</td><td>12,471</td><td>289</td><td>44.5</td><td>38.1</td><td>7%</td><td>13%</td><td>1.13%</td><td>1.51%</td><td>3.72</td><td>0.20</td><td>18.03</td><td>48%</td><td>37%</td><td>131</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1211"
+              >
+            
+              <td class="text">407.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/GRINDWELL/consolidated/" target="_blank">Grindwell Norton</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>1,734</td><td>19,199</td><td>1,799</td><td>41.5</td><td>51.3</td><td>7%</td><td>3%</td><td>2.34%</td><td>4.17%</td><td>40.86</td><td>0.04</td><td>7.43</td><td>24%</td><td>18%</td><td>56</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1490"
+              >
+            
+              <td class="text">408.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/CYIENT/consolidated/" target="_blank">Cyient</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>1,374</td><td>15,271</td><td>3,451</td><td>37.0</td><td>21.7</td><td>7%</td><td>-5%</td><td>5.08%</td><td>3.95%</td><td>-15.26</td><td>0.56</td><td>3.01</td><td>18%</td><td>14%</td><td>82</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="3752"
+              >
+            
+              <td class="text">409.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/WHIRLPOOL/consolidated/" target="_blank">Whirlpool India</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>828</td><td>10,504</td><td>3,142</td><td>40.0</td><td>41.0</td><td>6%</td><td>13%</td><td>7.20%</td><td>5.96%</td><td>10.83</td><td>0.11</td><td>2.46</td><td>10%</td><td>8%</td><td>394</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1626"
+              >
+            
+              <td class="text">410.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/JSL/consolidated/" target="_blank">Jindal Stain.</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>709</td><td>58,427</td><td>12,868</td><td>17.7</td><td>14.6</td><td>6%</td><td>15%</td><td>1.12%</td><td>0.91%</td><td>0.82</td><td>0.39</td><td>2.74</td><td>25%</td><td>21%</td><td>717</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="589"
+              >
+            
+              <td class="text">411.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/CASTROLIND/" target="_blank">Castrol India</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>190</td><td>18,798</td><td>776</td><td>18.3</td><td>6.8</td><td>6%</td><td>6%</td><td>0.35%</td><td>2.13%</td><td>6.38</td><td>0.04</td><td>9.87</td><td>60%</td><td>45%</td><td>30</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="3366"
+              >
+            
+              <td class="text">412.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/TATAELXSI/" target="_blank">Tata Elxsi</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>4,102</td><td>25,557</td><td>2,486</td><td>35.5</td><td>18.9</td><td>6%</td><td>-3%</td><td>1.54%</td><td>3.54%</td><td>-30.74</td><td>0.05</td><td>8.74</td><td>41%</td><td>32%</td><td>0.67</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1542"
+              >
+            
+              <td class="text">413.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/IRB/consolidated/" target="_blank">IRB Infra.Devl.</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>17</td><td>20,170</td><td>1,691</td><td>18.3</td><td>13.5</td><td>6%</td><td>8%</td><td>3.62%</td><td>3.66%</td><td>5.74</td><td>0.95</td><td>0.95</td><td>8%</td><td>5%</td><td>292</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="982"
+              >
+            
+              <td class="text">414.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/EXIDEIND/consolidated/" target="_blank">Exide Inds.</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>369</td><td>31,335</td><td>6,237</td><td>29.8</td><td>27.5</td><td>6%</td><td>2%</td><td>3.95%</td><td>2.76%</td><td>42.11</td><td>0.12</td><td>2.28</td><td>10%</td><td>13%</td><td>10</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1284874"
+              >
+            
+              <td class="text">415.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/AKUMS/consolidated/" target="_blank">Akums Drugs</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>862</td><td>13,559</td><td>2,602</td><td>35.9</td><td>32.4</td><td>6%</td><td>29%</td><td>3.46%</td><td>6.81%</td><td>8.23</td><td>0.06</td><td>3.86</td><td>8%</td><td>6%</td><td>99</td>
+              
+            
+          </tr>
+        
+          
+            <tr>
+              
+              
+                <th class="text"
+                    scope="colgroup"
+                    >
+                  
+                    <a href="?limit=50&amp;order=asc"
+                       class=""
+                       aria-label="Default Sort">S.No.</a>
+                  
+                </th>
+              
+
+              <th class="text" scope="colgroup">
+                
+                  <a href="?limit=50&amp;sort=name&amp;order=desc"
+                     class=""
+                     aria-label="Sort on company name">Company</a>
+                
+              </th>
+
+              
+                
+                  <th data-tooltip="Current Price" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=current+price&amp;order=desc"
+                         aria-label="Sort on Current Price">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+    <span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.</span>
+    <br>
+  
+  
+  
+  
+  <span ><span >CMP</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Market Capitalization" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=market+capitalization&amp;order=desc"
+                         aria-label="Sort on Market Capitalization">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+    <span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.Cr.</span>
+    <br>
+  
+  
+  
+  
+  <span ><span >Mar Cap</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Book Market Value" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=book+market+value&amp;order=desc"
+                         aria-label="Sort on Book Market Value">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >BMCap</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Price to Earning" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=price+to+earning&amp;order=desc"
+                         aria-label="Sort on Price to Earning">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >P/E</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Industry PE" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=industry+pe&amp;order=desc"
+                         aria-label="Sort on Industry PE">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >Ind PE</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Sales growth 3Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=sales+growth+3years&amp;order=desc"
+                         aria-label="Sort on Sales growth 3Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span class="desc"><span >Sales Var 3Yrs</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Profit growth 3Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=profit+growth+3years&amp;order=desc"
+                         aria-label="Sort on Profit growth 3Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >Profit Var 3Yrs</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="PER to ROE TTM" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=per+to+roe+ttm&amp;order=desc"
+                         aria-label="Sort on PER to ROE TTM">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >PER/ROE TTM</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="PER to ROE 4 Yrs" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=per+to+roe+4+yrs&amp;order=desc"
+                         aria-label="Sort on PER to ROE 4 Yrs">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >PER to ROE5Yrs</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Adj Per to RoE 5 year to Profit Growth" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=adj+per+to+roe+5+year+to+profit+growth&amp;order=desc"
+                         aria-label="Sort on Adj Per to RoE 5 year to Profit Growth">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >Fine tune</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="debtplus" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=debtplus&amp;order=desc"
+                         aria-label="Sort on debtplus">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >debt+</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Price to book value" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=price+to+book+value&amp;order=desc"
+                         aria-label="Sort on Price to book value">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >CMP / BV</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Average return on capital employed 5Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=average+return+on+capital+employed+5years&amp;order=desc"
+                         aria-label="Sort on Average return on capital employed 5Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >ROCE 5Yr</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Average return on equity 5Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=average+return+on+equity+5years&amp;order=desc"
+                         aria-label="Sort on Average return on equity 5Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >ROE 5Yr</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Contingent liabilities" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=contingent+liabilities&amp;order=desc"
+                         aria-label="Sort on Contingent liabilities">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+    <span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.Cr.</span>
+    <br>
+  
+  
+  
+  
+  <span ><span >Cont Liab</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+              
+            </tr>
+          
+
+          <tr data-row-company-id="1351"
+              >
+            
+              <td class="text">416.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/HINDZINC/" target="_blank">Hindustan Zinc</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>552</td><td>2,33,069</td><td>14,005</td><td>11.2</td><td>63.6</td><td>6%</td><td>9%</td><td>0.16%</td><td>0.31%</td><td>0.44</td><td>0.28</td><td>7.76</td><td>53%</td><td>50%</td><td>1,674</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1196"
+              >
+            
+              <td class="text">417.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/GRANULES/consolidated/" target="_blank">Granules India</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>836</td><td>22,810</td><td>5,466</td><td>32.5</td><td>32.4</td><td>6%</td><td>5%</td><td>2.77%</td><td>2.28%</td><td>9.61</td><td>0.17</td><td>3.45</td><td>17%</td><td>15%</td><td>0.93</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="517"
+              >
+            
+              <td class="text">418.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/BLUEDART/consolidated/" target="_blank">Blue Dart Expres</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>4,579</td><td>10,866</td><td>820</td><td>31.3</td><td>21.3</td><td>6%</td><td>-10%</td><td>1.93%</td><td>1.60%</td><td>-5.36</td><td>0.58</td><td>5.68</td><td>22%</td><td>25%</td><td>10</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1274896"
+              >
+            
+              <td class="text">419.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/ALIVUS/" target="_blank">Alivus Life</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>1,398</td><td>17,187</td><td>1,885</td><td>25.0</td><td>32.4</td><td>6%</td><td>6%</td><td>1.35%</td><td>1.31%</td><td>4.05</td><td>0.02</td><td>4.70</td><td>30%</td><td>21%</td><td>5</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="935"
+              >
+            
+              <td class="text">420.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/ENGINERSIN/consolidated/" target="_blank">Engineers India</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>300</td><td>16,867</td><td>-814</td><td>18.8</td><td>13.5</td><td>6%</td><td>26%</td><td>0.70%</td><td>1.42%</td><td>1.03</td><td>0.68</td><td>5.07</td><td>26%</td><td>19%</td><td>2,269</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="3720"
+              >
+            
+              <td class="text">421.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/ZFCVINDIA/" target="_blank">ZF Commercial</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>2,109</td><td>24,005</td><td>2,551</td><td>47.2</td><td>27.5</td><td>6%</td><td>16%</td><td>3.62%</td><td>3.52%</td><td>6.72</td><td>0.03</td><td>6.25</td><td>18%</td><td>13%</td><td>59</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1143"
+              >
+            
+              <td class="text">422.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/GLAXO/consolidated/" target="_blank">Glaxosmi. Pharma</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>2,979</td><td>50,471</td><td>-514</td><td>44.5</td><td>32.4</td><td>6%</td><td>18%</td><td>0.73%</td><td>8.62%</td><td>22.24</td><td>0.29</td><td>26.84</td><td>50%</td><td>48%</td><td>515</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="553"
+              >
+            
+              <td class="text">423.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/BRITANNIA/consolidated/" target="_blank">Britannia Inds.</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>4,910</td><td>1,18,254</td><td>-279</td><td>44.3</td><td>41.6</td><td>6%</td><td>8%</td><td>0.70%</td><td>4.58%</td><td>32.03</td><td>0.65</td><td>27.85</td><td>50%</td><td>56%</td><td>128</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="3555"
+              >
+            
+              <td class="text">424.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/UNITDSPR/consolidated/" target="_blank">United Spirits</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>1,471</td><td>1,06,972</td><td>5,702</td><td>59.0</td><td>27.2</td><td>6%</td><td>23%</td><td>2.89%</td><td>7.56%</td><td>14.07</td><td>0.14</td><td>11.77</td><td>25%</td><td>20%</td><td>820</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="2998"
+              >
+            
+              <td class="text">425.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/SHREECEM/consolidated/" target="_blank">Shree Cement</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>23,910</td><td>86,269</td><td>19,699</td><td>54.5</td><td>28.4</td><td>5%</td><td>11%</td><td>8.21%</td><td>7.97%</td><td>25.65</td><td>0.11</td><td>3.61</td><td>11%</td><td>9%</td><td>479</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="3800"
+              >
+            
+              <td class="text">426.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/ZENSARTECH/consolidated/" target="_blank">Zensar Tech.</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>568</td><td>12,933</td><td>4,757</td><td>16.1</td><td>18.9</td><td>5%</td><td>34%</td><td>1.00%</td><td>1.36%</td><td>0.46</td><td>0.02</td><td>2.68</td><td>21%</td><td>16%</td><td>36</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1285116"
+              >
+            
+              <td class="text">427.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/HYUNDAI/consolidated/" target="_blank">Hyundai Motor I</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>1,928</td><td>1,56,658</td><td>12,778</td><td>34.3</td><td>32.9</td><td>5%</td><td>5%</td><td>1.53%</td><td>1.56%</td><td>5.23</td><td>0.24</td><td>7.71</td><td>40%</td><td>30%</td><td>4,304</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="773"
+              >
+            
+              <td class="text">428.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/DCMSHRIRAM/consolidated/" target="_blank">DCM Shriram</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>884</td><td>13,778</td><td>6,272</td><td>10.4</td><td>20.7</td><td>5%</td><td>-1%</td><td>0.64%</td><td>0.96%</td><td>-10.63</td><td>0.25</td><td>1.64</td><td>15%</td><td>12%</td><td>119</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1272977"
+              >
+            
+              <td class="text">429.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/SYNGENE/consolidated/" target="_blank">Syngene Intl.</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>468</td><td>18,871</td><td>4,165</td><td>71.0</td><td>26.8</td><td>5%</td><td>-8%</td><td>18.50%</td><td>7.22%</td><td>-29.61</td><td>0.21</td><td>3.91</td><td>13%</td><td>11%</td><td>536</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="3740"
+              >
+            
+              <td class="text">430.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/WELSPUNLIV/consolidated/" target="_blank">Welspun Living</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>286</td><td>27,067</td><td>2,677</td><td>61.6</td><td>15.7</td><td>5%</td><td>4%</td><td>7.23%</td><td>5.98%</td><td>60.54</td><td>0.49</td><td>5.36</td><td>11%</td><td>11%</td><td>54</td>
+              
+            
+          </tr>
+        
+          
+            <tr>
+              
+              
+                <th class="text"
+                    scope="colgroup"
+                    >
+                  
+                    <a href="?limit=50&amp;order=asc"
+                       class=""
+                       aria-label="Default Sort">S.No.</a>
+                  
+                </th>
+              
+
+              <th class="text" scope="colgroup">
+                
+                  <a href="?limit=50&amp;sort=name&amp;order=desc"
+                     class=""
+                     aria-label="Sort on company name">Company</a>
+                
+              </th>
+
+              
+                
+                  <th data-tooltip="Current Price" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=current+price&amp;order=desc"
+                         aria-label="Sort on Current Price">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+    <span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.</span>
+    <br>
+  
+  
+  
+  
+  <span ><span >CMP</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Market Capitalization" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=market+capitalization&amp;order=desc"
+                         aria-label="Sort on Market Capitalization">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+    <span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.Cr.</span>
+    <br>
+  
+  
+  
+  
+  <span ><span >Mar Cap</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Book Market Value" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=book+market+value&amp;order=desc"
+                         aria-label="Sort on Book Market Value">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >BMCap</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Price to Earning" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=price+to+earning&amp;order=desc"
+                         aria-label="Sort on Price to Earning">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >P/E</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Industry PE" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=industry+pe&amp;order=desc"
+                         aria-label="Sort on Industry PE">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >Ind PE</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Sales growth 3Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=sales+growth+3years&amp;order=desc"
+                         aria-label="Sort on Sales growth 3Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span class="desc"><span >Sales Var 3Yrs</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Profit growth 3Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=profit+growth+3years&amp;order=desc"
+                         aria-label="Sort on Profit growth 3Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >Profit Var 3Yrs</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="PER to ROE TTM" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=per+to+roe+ttm&amp;order=desc"
+                         aria-label="Sort on PER to ROE TTM">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >PER/ROE TTM</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="PER to ROE 4 Yrs" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=per+to+roe+4+yrs&amp;order=desc"
+                         aria-label="Sort on PER to ROE 4 Yrs">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >PER to ROE5Yrs</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Adj Per to RoE 5 year to Profit Growth" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=adj+per+to+roe+5+year+to+profit+growth&amp;order=desc"
+                         aria-label="Sort on Adj Per to RoE 5 year to Profit Growth">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >Fine tune</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="debtplus" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=debtplus&amp;order=desc"
+                         aria-label="Sort on debtplus">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >debt+</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Price to book value" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=price+to+book+value&amp;order=desc"
+                         aria-label="Sort on Price to book value">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >CMP / BV</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Average return on capital employed 5Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=average+return+on+capital+employed+5years&amp;order=desc"
+                         aria-label="Sort on Average return on capital employed 5Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >ROCE 5Yr</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Average return on equity 5Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=average+return+on+equity+5years&amp;order=desc"
+                         aria-label="Sort on Average return on equity 5Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >ROE 5Yr</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Contingent liabilities" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=contingent+liabilities&amp;order=desc"
+                         aria-label="Sort on Contingent liabilities">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+    <span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.Cr.</span>
+    <br>
+  
+  
+  
+  
+  <span ><span >Cont Liab</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+              
+            </tr>
+          
+
+          <tr data-row-company-id="219"
+              >
+            
+              <td class="text">431.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/APOLLOTYRE/consolidated/" target="_blank">Apollo Tyres</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>415</td><td>26,357</td><td>12,738</td><td>12.7</td><td>23.6</td><td>5%</td><td>26%</td><td>1.28%</td><td>1.47%</td><td>0.60</td><td>0.36</td><td>1.50</td><td>12%</td><td>10%</td><td>772</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="319"
+              >
+            
+              <td class="text">432.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/ATUL/consolidated/" target="_blank">Atul</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>5,032</td><td>14,814</td><td>2,739</td><td>19.2</td><td>24.8</td><td>5%</td><td>9%</td><td>1.63%</td><td>1.97%</td><td>4.20</td><td>0.03</td><td>2.26</td><td>14%</td><td>11%</td><td>11</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="685"
+              >
+            
+              <td class="text">433.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/COLPAL/" target="_blank">Colgate-Palmoliv</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>1,738</td><td>47,271</td><td>-355</td><td>34.2</td><td>35.4</td><td>5%</td><td>8%</td><td>0.41%</td><td>8.85%</td><td>29.78</td><td>1.09</td><td>29.20</td><td>96%</td><td>75%</td><td>1,720</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="2138"
+              >
+            
+              <td class="text">434.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/MPHASIS/consolidated/" target="_blank">Mphasis</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>2,478</td><td>47,380</td><td>7,591</td><td>23.4</td><td>18.9</td><td>5%</td><td>5%</td><td>1.26%</td><td>2.43%</td><td>9.17</td><td>0.41</td><td>4.39</td><td>25%</td><td>20%</td><td>1,238</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="3248"
+              >
+            
+              <td class="text">435.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/SUNTV/consolidated/" target="_blank">Sun TV Network</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>658</td><td>25,911</td><td>5,118</td><td>16.3</td><td>22.4</td><td>5%</td><td>-4%</td><td>1.42%</td><td>1.25%</td><td>-2.98</td><td>0.02</td><td>1.94</td><td>23%</td><td>17%</td><td>96</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="244384"
+              >
+            
+              <td class="text">436.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/INDUSTOWER/consolidated/" target="_blank">Indus Towers</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>378</td><td>99,815</td><td>31,779</td><td>14.0</td><td>14.0</td><td>5%</td><td>49%</td><td>0.78%</td><td>0.93%</td><td>0.21</td><td>0.69</td><td>2.53</td><td>21%</td><td>24%</td><td>5,151</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="757"
+              >
+            
+              <td class="text">437.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/DABUR/consolidated/" target="_blank">Dabur India</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>407</td><td>72,275</td><td>7,339</td><td>35.5</td><td>35.4</td><td>5%</td><td>4%</td><td>2.01%</td><td>5.62%</td><td>45.91</td><td>0.20</td><td>6.28</td><td>23%</td><td>19%</td><td>820</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1471"
+              >
+            
+              <td class="text">438.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/IGL/consolidated/" target="_blank">Indraprastha Gas</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>146</td><td>20,447</td><td>4,126</td><td>20.5</td><td>11.8</td><td>5%</td><td>-2%</td><td>2.36%</td><td>1.50%</td><td>-6.09</td><td>0.32</td><td>1.78</td><td>24%</td><td>18%</td><td>3,645</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1274825"
+              >
+            
+              <td class="text">439.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/IRFC/" target="_blank">I R F C</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>79</td><td>1,03,777</td><td>59,644</td><td>14.1</td><td>15.9</td><td>5%</td><td>3%</td><td>1.16%</td><td>1.28%</td><td>11.19</td><td>7.14</td><td>1.71</td><td>6%</td><td>14%</td><td>929</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1164"
+              >
+            
+              <td class="text">440.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/GODREJCP/consolidated/" target="_blank">Godrej Consumer</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>923</td><td>94,440</td><td>8,669</td><td>44.5</td><td>35.4</td><td>4%</td><td>5%</td><td>2.84%</td><td>60.42%</td><td>501.85</td><td>0.45</td><td>7.39</td><td>18%</td><td>14%</td><td>599</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1274184"
+              >
+            
+              <td class="text">441.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/GICRE/consolidated/" target="_blank">General Insuranc</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>332</td><td>58,185</td><td>36,549</td><td>6.4</td><td>32.9</td><td>4%</td><td>12%</td><td>0.53%</td><td>0.47%</td><td>0.20</td><td>0.37</td><td>0.79</td><td>15%</td><td>13%</td><td>27,679</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="3371"
+              >
+            
+              <td class="text">442.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/TATAPOWER/consolidated/" target="_blank">Tata Power Co.</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>328</td><td>1,04,711</td><td>16,807</td><td>24.3</td><td>22.5</td><td>4%</td><td>6%</td><td>2.34%</td><td>2.56%</td><td>9.76</td><td>2.01</td><td>2.49</td><td>11%</td><td>11%</td><td>4,295</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="3574"
+              >
+            
+              <td class="text">443.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/USHAMART/consolidated/" target="_blank">Usha Martin</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>447</td><td>13,636</td><td>2,504</td><td>24.6</td><td>20.0</td><td>4%</td><td>9%</td><td>1.62%</td><td>1.81%</td><td>3.75</td><td>0.15</td><td>3.91</td><td>20%</td><td>17%</td><td>245</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1273603"
+              >
+            
+              <td class="text">444.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/LAURUSLABS/consolidated/" target="_blank">Laurus Labs</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>2,746</td><td>1,48,391</td><td>3,323</td><td>110.7</td><td>32.4</td><td>4%</td><td>4%</td><td>5.01%</td><td>8.34%</td><td>433.61</td><td>0.50</td><td>24.46</td><td>16%</td><td>15%</td><td>421</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="3446"
+              >
+            
+              <td class="text">445.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/TORNTPOWER/consolidated/" target="_blank">Torrent Power</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>1,165</td><td>58,727</td><td>17,047</td><td>24.2</td><td>22.5</td><td>4%</td><td>4%</td><td>2.10%</td><td>2.30%</td><td>9.64</td><td>1.14</td><td>2.78</td><td>15%</td><td>15%</td><td>480</td>
+              
+            
+          </tr>
+        
+          
+            <tr>
+              
+              
+                <th class="text"
+                    scope="colgroup"
+                    >
+                  
+                    <a href="?limit=50&amp;order=asc"
+                       class=""
+                       aria-label="Default Sort">S.No.</a>
+                  
+                </th>
+              
+
+              <th class="text" scope="colgroup">
+                
+                  <a href="?limit=50&amp;sort=name&amp;order=desc"
+                     class=""
+                     aria-label="Sort on company name">Company</a>
+                
+              </th>
+
+              
+                
+                  <th data-tooltip="Current Price" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=current+price&amp;order=desc"
+                         aria-label="Sort on Current Price">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+    <span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.</span>
+    <br>
+  
+  
+  
+  
+  <span ><span >CMP</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Market Capitalization" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=market+capitalization&amp;order=desc"
+                         aria-label="Sort on Market Capitalization">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+    <span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.Cr.</span>
+    <br>
+  
+  
+  
+  
+  <span ><span >Mar Cap</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Book Market Value" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=book+market+value&amp;order=desc"
+                         aria-label="Sort on Book Market Value">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >BMCap</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Price to Earning" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=price+to+earning&amp;order=desc"
+                         aria-label="Sort on Price to Earning">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >P/E</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Industry PE" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=industry+pe&amp;order=desc"
+                         aria-label="Sort on Industry PE">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >Ind PE</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Sales growth 3Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=sales+growth+3years&amp;order=desc"
+                         aria-label="Sort on Sales growth 3Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span class="desc"><span >Sales Var 3Yrs</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Profit growth 3Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=profit+growth+3years&amp;order=desc"
+                         aria-label="Sort on Profit growth 3Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >Profit Var 3Yrs</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="PER to ROE TTM" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=per+to+roe+ttm&amp;order=desc"
+                         aria-label="Sort on PER to ROE TTM">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >PER/ROE TTM</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="PER to ROE 4 Yrs" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=per+to+roe+4+yrs&amp;order=desc"
+                         aria-label="Sort on PER to ROE 4 Yrs">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >PER to ROE5Yrs</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Adj Per to RoE 5 year to Profit Growth" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=adj+per+to+roe+5+year+to+profit+growth&amp;order=desc"
+                         aria-label="Sort on Adj Per to RoE 5 year to Profit Growth">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >Fine tune</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="debtplus" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=debtplus&amp;order=desc"
+                         aria-label="Sort on debtplus">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >debt+</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Price to book value" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=price+to+book+value&amp;order=desc"
+                         aria-label="Sort on Price to book value">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >CMP / BV</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Average return on capital employed 5Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=average+return+on+capital+employed+5years&amp;order=desc"
+                         aria-label="Sort on Average return on capital employed 5Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >ROCE 5Yr</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Average return on equity 5Years" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=average+return+on+equity+5years&amp;order=desc"
+                         aria-label="Sort on Average return on equity 5Years">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+  
+  
+  
+  <span ><span >ROE 5Yr</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+                  <th data-tooltip="Contingent liabilities" scope="colgroup" >
+                    
+                      <a href="?limit=50&amp;sort=contingent+liabilities&amp;order=desc"
+                         aria-label="Sort on Contingent liabilities">
+                        
+
+<span class="display-block wrap-to-column">
+  
+  
+  
+    <span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.Cr.</span>
+    <br>
+  
+  
+  
+  
+  <span ><span >Cont Liab</span></span>
+  
+</span>
+
+                      </a>
+                    
+                  </th>
+                
+              
+            </tr>
+          
+
+          <tr data-row-company-id="429"
+              >
+            
+              <td class="text">446.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/BERGEPAINT/consolidated/" target="_blank">Berger Paints</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>465</td><td>54,237</td><td>3,766</td><td>43.7</td><td>32.8</td><td>4%</td><td>10%</td><td>2.52%</td><td>3.40%</td><td>11.06</td><td>0.19</td><td>7.66</td><td>25%</td><td>20%</td><td>245</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1285764"
+              >
+            
+              <td class="text">447.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/TENNIND/consolidated/" target="_blank">Tenneco Clean</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>452</td><td>18,239</td><td>941</td><td>28.4</td><td>27.5</td><td>4%</td><td>18%</td><td>0.70%</td><td></td><td></td><td>0.11</td><td>11.85</td><td>57%</td><td></td><td>132</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1285590"
+              >
+            
+              <td class="text">448.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/JSWCEMENT/consolidated/" target="_blank">JSW Cement</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>125</td><td>17,083</td><td>5,708</td><td>21.6</td><td>28.4</td><td>4%</td><td>68%</td><td>1.94%</td><td>1.48%</td><td>0.70</td><td>0.73</td><td>2.56</td><td>8%</td><td>8%</td><td>153</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="586"
+              >
+            
+              <td class="text">449.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/CARBORUNIV/consolidated/" target="_blank">Carborundum Uni.</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>1,013</td><td>19,299</td><td>3,056</td><td>86.6</td><td>51.3</td><td>4%</td><td>-14%</td><td>23.19%</td><td>11.06%</td><td>-25.50</td><td>0.18</td><td>4.91</td><td>17%</td><td>12%</td><td>227</td>
+              
+            
+          </tr>
+        
+          
+
+          <tr data-row-company-id="1320"
+              >
+            
+              <td class="text">450.</td>
+            
+
+            
+
+            <td class="text">
+              
+              
+              
+                <a href="/company/HSCL/consolidated/" target="_blank">Himadri Special</a>
+              
+              
+              
+            </td>
+            
+              
+                
+                <td>561</td><td>28,307</td><td>3,207</td><td>33.1</td><td>34.4</td><td>4%</td><td>47%</td><td>1.99%</td><td>2.43%</td><td>1.36</td><td>0.23</td><td>5.45</td><td>16%</td><td>14%</td><td>34</td>
+              
+            
+          </tr>
+        
+      </tbody>
+      
+    </table>
+  
+</div>
+
+
+  <div data-paging="true">
+
+
+
+<div class="pagination"><div class="flex-baseline options"><a href="?page=8&amp;limit=50"><i class="icon-left"></i> Previous
+        </a><a href="?page=1&amp;limit=50" class="ink-900">1</a><a href="?page=2&amp;limit=50" class="ink-900">2</a><button disabled="disabled">…</button><a href="?page=6&amp;limit=50" class="ink-900">6</a><a href="?page=7&amp;limit=50" class="ink-900">7</a><a href="?page=8&amp;limit=50" class="ink-900">8</a><a href="#" class="active">9</a><a href="?page=10&amp;limit=50" class="ink-900">10</a><a href="?page=11&amp;limit=50" class="ink-900">11</a><a href="?page=12&amp;limit=50" class="ink-900">12</a><a href="?page=10&amp;limit=50">
+            Next <i class="icon-right"></i></a></div><div class="flex flex-baseline flex-gap-16"><span class="font-size-14 font-weight-500 sub">Results per page</span><div class="options"><a class=""
+           href="?page=1&amp;limit=10">10</a><a class=""
+           href="?page=1&amp;limit=25">25</a><a class="active"
+           href="?page=1&amp;limit=50">50</a></div></div></div>
+</div>
+
+
+  
+
+  
+
+<form method="get" action="/screen/raw/">
+
+  
+  <h3>Search Query</h3>
+  <p>You can customize the query below:</p>
+  
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="sort" value="sales growth 3years" id="id_sort"><input type="hidden" name="order" id="id_order"><input type="hidden" name="source_id" value="3540392" id="id_source_id">
+
+
+  <div class="form-field">
+    
+
+      <label for="query-builder">
+        Query
+        
+        
+      </label>
+      
+      <div class="flex-row flex-space-between flex-gap-16" style="margin-bottom: 16px; margin-top: 0;">
+  <div style="flex-grow: 4; flex-shrink: 1; min-width: 25rem; max-width: 100%" class="dropdown-typeahead">
+    <textarea name="query" cols="30" rows="8" id="query-builder" spellcheck="false" class="u-full-width" maxlength="1500" required>Market Capitalization &gt;10000 AND
+ Market Capitalization &lt;300000</textarea>
+  </div>
+
+  <div class="callout success query-help">
+    <p class="bigger margin-bottom-0" id="query-help-name">Custom query example</p>
+    <p id="query-help-description" style="white-space: pre-line">Market capitalization &gt; 500 AND
+      Price to earning &lt; 15 AND
+      Return on capital employed &gt; 22%</p>
+    <div class="sub" id="query-help-detail">
+      <a href="/guides/creating-screens/">
+        Detailed guide on creating screens
+      </a>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn-static.screener.in/js/query.builder.9dff65fa7ac8.js"></script>
+
+    
+  </div>
+
+  <div class="form-field">
+    
+      
+      <label>
+        <input type="checkbox" name="latest" aria-describedby="id_latest_helptext" id="id_latest" checked>
+        <span>
+          
+            Only companies with Sep 2026 results
+          
+        </span>
+      </label>
+    
+  </div>
+
+
+
+
+
+  <div class="flex-row flex-space-between flex-gap-16">
+    <button type="submit" class="button-primary">
+      <i class="icon-play"></i>
+      Run this Query
+    </button>
+
+    <button id="show-ratio-gallery" type="button" onclick="RatioGallery.loadGallery(this)">
+      <i class="icon-beaker"></i>
+      Show all Ratios
+    </button>
+  </div>
+</form>
+
+<div id="ratio-gallery"></div>
+<script src="https://cdn-static.screener.in/js/ratio.gallery.240f93285e46.js"></script>
+
+
+          </div>
+        
+      </main>
+    
+
+    
+      
+
+<footer id="large-footer">
+  <div class="flex-row flex-space-between flex-column-tablet container no-print">
+    <div class="hide-from-tablet" style="margin-bottom: 16px;">
+      <img src="https://cdn-static.screener.in/img/logo-black.f44abb4998d1.svg"
+           alt="Screener Logo"
+           style="max-width: 120px"
+           class="logo">
+    </div>
+
+    <div class="show-from-tablet" style="padding: 0 64px 0 0;">
+      <img src="https://cdn-static.screener.in/img/logo-black.f44abb4998d1.svg"
+           alt="Screener Logo"
+           style="max-width: 120px"
+           class="logo">
+      <p class="font-size-19" style="font-weight: 500;">Stock analysis and screening tool</p>
+      <p class="sub">
+        Mittal Analytics Private Ltd &copy; 2009-2026
+        <br>
+        Made with <i class="icon-heart red"></i> in India.
+      </p>
+      
+<p class="sub font-size-13">
+  <span class="strong">Data provided by</span>
+  <br>
+  CMOTS Internet Technologies Private Limited
+  <br>
+  (ISO 9001:2015 & ISO/IEC 27001:2022 Certified)
+  
+  <br>
+  <br>
+  <a href="https://www.bseindia.com"
+     target="_blank"
+     rel="noopener noreferrer"
+     class="underline-link">BSE data</a> delayed by 5 minutes
+  <br>
+  <a href="https://www.nseindia.com"
+     target="_blank"
+     rel="noopener noreferrer"
+     class="underline-link">NSE data</a> delayed by 15 minutes
+</p>
+
+      <p class="font-size-13 sub">
+        <a href="/guides/terms/" class="underline-link">Terms</a> & <a href="/guides/privacy/" class="underline-link">Privacy</a>.
+      </p>
+    </div>
+
+    <div class="flex flex-end flex-space-between flex-grow"
+         style="max-width: 600px">
+      <div class="flex-grow">
+        <div class="title">Product</div>
+        <ul class="items">
+          <li>
+            <a href="/premium/?driver=footer">Premium</a>
+          </li>
+          <li>
+            <a href="/docs/changelog/">What's new?</a>
+          </li>
+          <li>
+            <a href="https://bit.ly/learnscreener">Learn</a>
+          </li>
+          <li>
+            <button class="a2hs button-secondary button-small">
+              <i class="icon-flash"></i>
+              Install
+            </button>
+          </li>
+        </ul>
+      </div>
+
+      <div class="flex-grow">
+        <div class="title">Team</div>
+        <ul class="items">
+          <li>
+            <a href="/guides/about-us/">About us</a>
+          </li>
+          <li>
+            <a href="/support/">Support</a>
+          </li>
+        </ul>
+      </div>
+
+      <div class="flex-grow">
+        <div class="title">Theme</div>
+        <ul class="items">
+          <li>
+            <button onclick="SetTheme('light')"
+                    aria-label="Set light theme"
+                    class="button-plain">
+              <i class="icon-sun"></i>
+              Light
+            </button>
+          </li>
+          <li>
+            <button onclick="SetTheme('dark')"
+                    aria-label="Set dark theme"
+                    class="button-plain">
+              <i class="icon-moon"></i>
+              Dark
+            </button>
+          </li>
+          <li>
+            <button onclick="SetTheme('auto')"
+                    aria-label="Set auto theme"
+                    class="button-plain">
+              <i class="icon-monitor"></i>
+              Auto
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="hide-from-tablet">
+      <hr>
+      <p class="sub">Mittal Analytics Private Ltd &copy; 2009-2026</p>
+      
+<p class="sub font-size-13">
+  <span class="strong">Data provided by</span>
+  <br>
+  CMOTS Internet Technologies Private Limited
+  <br>
+  (ISO 9001:2015 & ISO/IEC 27001:2022 Certified)
+  
+  <br>
+  <br>
+  <a href="https://www.bseindia.com"
+     target="_blank"
+     rel="noopener noreferrer"
+     class="underline-link">BSE data</a> delayed by 5 minutes
+  <br>
+  <a href="https://www.nseindia.com"
+     target="_blank"
+     rel="noopener noreferrer"
+     class="underline-link">NSE data</a> delayed by 15 minutes
+</p>
+
+      <p class="sub">
+        <a href="/guides/terms/" class="underline-link">Terms</a>
+        & <a href="/guides/privacy/" class="underline-link">Privacy</a>.
+      </p>
+    </div>
+  </div>
+</footer>
+
+    
+
+    <!-- Important JS (which provide global objects)- check below too -->
+    <script src="https://cdn-static.screener.in/js/utils.ebf80f495a08.js"></script>
+    <script src="https://cdn-static.screener.in/js/modal.ccacae1a5594.js"></script>
+    <script src="https://cdn-static.screener.in/js/typeahead.8dcc9ac93685.js"></script>
+    <script src="https://cdn-static.screener.in/js/filter.component.48935d3ab300.js"></script>
+
+    <!-- Independent JS scripts for page interactions -->
+    <script src="https://cdn-static.screener.in/js/navbar.4026b0c942ee.js"></script>
+    <script src="https://cdn-static.screener.in/js/company.search.e48f94642999.js"></script>
+    
+    
+    
+
+    <!-- Service worker installer for PWA -->
+    <script src="https://cdn-static.screener.in/js/pwa.6ade38a669c4.js"></script>
+  </body>
+</html>
