@@ -58,11 +58,12 @@ This runs every bot cycle, every 5 minutes. The replay reads the whole history e
 
 **Stage 4: decide the budget (the risk tree)**
 18. Every touch gets a budget from the tree. The numbers below assume 4 % for one symbol and 60 % aggressive:
-    - **MTF level:** each new HTF OCL uses a 0.8 % slot. There are five slots: three aggressive, then wait for the MTF conservative touch, then two conservative.
-    - **HTF level:** each new LTF OCL inside an HTF OCL uses a 0.16 % slot. Five slots: three aggressive, then wait for the HTF conservative touch, then two conservative.
+    - **MTF level:** each new HTF OCL uses a 0.8 % aggressive slot. Three aggressive slots, then wait (no timer) for the MTF conservative touch. A conservative touch at any time ends the aggressive phase early; later OCLs take conservative slots. The conservative pool is 2 plus any unused aggressive slots, and the unused aggressive budget goes into it.
+    - **HTF level:** each new LTF OCL inside an HTF OCL uses a 0.16 % aggressive slot. Same rule with the HTF conservative touch.
     - **LTF level:** each LTF OCL's 0.16 % is split 60/40. The aggressive touch gets 0.096 %, the conservative touch gets 0.064 %.
-19. A conservative touch unlocks the next slot. The next OCL to form uses it. Aggressive slots need no unlock.
-20. Unused slot budget is lost. Shares that were not filled move on to the next OCL, but carried shares add no new budget.
+19. A conservative touch ends the aggressive phase at its level. Every later OCL at that level is conservative (no unlock step).
+20. Unused aggressive budget is not lost: it moves to the conservative pool at that level (owner 2026-12-11). Carried shares still add no new budget.
+21. Hilega-Milega buy gate (owner 2026-12-11): a new buy touch needs the MTF bar to pass (RSI(9) above EMA(3), RSI at or below 30). HTF is not checked by this gate.
 21. A touch with no budget (its slot is not open) is refused. Nothing is sent.
 
 **Stage 5: size the order**

@@ -78,13 +78,16 @@ def test_three_aggressive_slots_then_wait():
     assert g.on_new_ocl() is None  # no fourth aggressive slot while waiting
 
 
-def test_conservative_touch_arms_and_the_next_new_ocl_takes_the_slot():
+def test_conservative_touch_after_three_aggressive_makes_next_ocl_conservative_at_once():
     g = SlotGate()
     for _ in range(3):
         g.on_new_ocl()
     assert g.on_conservative_touch() is True
+    assert g.pool == 2
     assert g.on_new_ocl() == CONSERVATIVE
-    assert g.armed is False
+    assert g.on_new_ocl() == CONSERVATIVE
+    assert g.on_new_ocl() is None
+    assert g.closed
 
 
 def test_a_new_ocl_without_a_conservative_touch_is_refused():
@@ -94,11 +97,30 @@ def test_a_new_ocl_without_a_conservative_touch_is_refused():
     assert g.on_new_ocl() is None  # waiting, not armed
 
 
-def test_conservative_touch_before_the_wait_is_ignored():
+def test_conservative_touch_before_the_third_aggressive_ends_the_phase_early():
     g = SlotGate()
     g.on_new_ocl()
-    assert g.on_conservative_touch() is False
-    assert g.armed is False
+    assert g.on_conservative_touch() is True  # not lost: ends the aggressive phase early
+    assert g.aggressive_at_touch == 1 and g.pool == 4  # 2 + 2 unused aggressive
+    assert g.on_conservative_touch() is False  # only the first touch counts
+    assert g.pool == 4
+
+
+def test_unused_aggressive_budget_moves_to_the_conservative_pool():
+    # 4 % allocation, default 60/40. Full pool (3 used): 2 slots of 0.8 % each.
+    # One aggressive used: pool 4 slots, conservative total 3.2 % (1.6 % own + 1.6 % unused aggressive),
+    # split equally = 0.8 % each. Used aggressive 0.8 % + 4 x 0.8 % = 4 % (the whole parent).
+    full = SlotGate()
+    for _ in range(3):
+        full.on_new_ocl()
+    full.on_conservative_touch()
+    early = SlotGate()
+    early.on_new_ocl()
+    early.on_conservative_touch()
+    assert full.budget_for(0.04, 0.6, CONSERVATIVE) == pytest.approx(0.008)
+    assert early.budget_for(0.04, 0.6, CONSERVATIVE) == pytest.approx(0.008)
+    agg = stage_slot(0.04, AGGRESSIVE, 0.6)
+    assert agg + 4 * early.budget_for(0.04, 0.6, CONSERVATIVE) == pytest.approx(0.04)
 
 
 def test_two_conservative_slots_then_closed():
@@ -129,7 +151,8 @@ def test_every_touch_order_respects_the_slot_limits():
         g = SlotGate()
         for ev in seq:
             g.on_new_ocl() if ev == "n" else g.on_conservative_touch()
-        assert g.aggressive_used <= 3 and g.conservative_used <= 2
+        assert g.aggressive_used <= 3 and g.conservative_used <= 5
+        assert g.conservative_used <= g.pool and (not g.touched or g.pool >= 2)
 
 
 # ---- planner ------------------------------------------------------------------------------------
@@ -183,7 +206,7 @@ def test_ltf_slot_refused_when_htf_is_waiting_for_its_conservative_touch():
     events = [("htf_ocl", "H1"), ("ltf_ocl", "a"), ("ltf_invalidated", "a"), ("ltf_ocl", "b"),
               ("ltf_invalidated", "b"), ("ltf_ocl", "c"), ("ltf_invalidated", "c"), ("ltf_ocl", "d")]
     d = plan(events, 4.0)
-    assert d[-1].refused == "htf_slots_used_or_not_armed"
+    assert d[-1].refused == "htf_slots_used_or_waiting"
 
 
 def test_htf_conservative_slot_is_sized_at_the_conservative_stage_budget():
@@ -201,11 +224,11 @@ def test_htf_conservative_slot_is_sized_at_the_conservative_stage_budget():
     assert cons_slot < agg_slot
 
 
-def test_mtf_conservative_slot_is_refused_until_the_touch_arms_it():
+def test_mtf_conservative_slot_is_refused_until_the_touch():
     events = [("htf_ocl", "H1"), ("htf_invalidated",), ("htf_ocl", "H2"), ("htf_invalidated",),
               ("htf_ocl", "H3"), ("htf_invalidated",), ("htf_ocl", "H4")]
     d = plan(events, 4.0)
-    assert d[-1].refused == "mtf_slots_used_or_not_armed"
+    assert d[-1].refused == "mtf_slots_used_or_waiting"
     events2 = events[:-1] + [("mtf_cons_touch",), ("htf_ocl", "H4")]
     d2 = plan(events2, 4.0)
     assert d2[-1].stage == CONSERVATIVE and d2[-1].fraction == pytest.approx(0.008)

@@ -60,3 +60,12 @@ Simple-English plan. Live trading stays OFF. Nothing here changes order behaviou
 
 - **Dashboard buttons:** One main button: BOT START / BOT STOP. It replaces the separate Start Engine and Stop buttons. Keep RESET as its own control. Interpretation to confirm in the UI review: the kill switch is treated as the STOP action.
 - **Live auto-login:** YES. OpenAlgo and the broker log in automatically in live mode too (no manual approval click). This overrides the earlier recommendation. Secrets must be encrypted at rest and never logged.
+
+
+## Update 2026-12-11 (owner rules, option A)
+- A conservative touch at any point ends the aggressive phase at that level; later OCLs there are conservative.
+- Unused aggressive budget moves to the conservative pool: pool = 2 + (3 - aggressive used at the touch).
+  Conservative budget = parent x (1 - share) + unused aggressive budget, split equally across the pool.
+- Hilega-Milega buy gate now checks MTF only (was MTF and HTF).
+Code: risk_tree.py (SlotGate), engulf_sequence_strategy.py (gate). Tests: tests/unit/test_risk_tree.py.
+Full write-up: docs/IMPLEMENTATION_PLAN_2026-12-11_LADDER_HM.md. Earlier text above is kept as history.

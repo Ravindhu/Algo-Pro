@@ -223,3 +223,12 @@ only adds shares; it never raises the stop. This matches section 11.7 item 17.
   openalgo import); 5414 passed.
   STILL OPEN: owner confirmation of the 1x ATR stop multiplier; live approval hash re-approval (live OFF);
   paper run not executed (OpenAlgo unreachable, market closed).
+
+
+## Update 2026-12-11 (owner rules, option A)
+- A conservative touch at any point ends the aggressive phase at that level; later OCLs there are conservative.
+- Unused aggressive budget moves to the conservative pool: pool = 2 + (3 - aggressive used at the touch).
+  Conservative budget = parent x (1 - share) + unused aggressive budget, split equally across the pool.
+- Hilega-Milega buy gate now checks MTF only (was MTF and HTF).
+Code: risk_tree.py (SlotGate), engulf_sequence_strategy.py (gate). Tests: tests/unit/test_risk_tree.py.
+Full write-up: docs/IMPLEMENTATION_PLAN_2026-12-11_LADDER_HM.md. Earlier text above is kept as history.
