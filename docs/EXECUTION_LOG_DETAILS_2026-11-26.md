@@ -3,7 +3,7 @@
 Plain English: every filled order in the dashboard's Execution log now shows what placed it.
 
 Shown per fill: strategy (short label), risk % the order was sized on, and the level of each timeframe it came from:
-- MTF, HTF: `agg 1-3` (aggressive slot) or `con 1-2` (conservative slot)
+- MTF, HTF: `agg 1-3` (aggressive slot) or `con N` (conservative slot; the pool is 2 to 4 slots since 2026-12-11, so N can be 1 to 4)
 - LTF: `agg` or `con` (the touch)
 
 Short strategy names: engulfing = EG, ocl_keylevel = OCL, engulfing_fail = EGF,

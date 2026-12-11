@@ -23,7 +23,7 @@ class CycleView:
     results: List[CycleResult]
     newest_ltf_time: object
     atr: Optional[float]
-    # Hilega-Milega buy rule on the newest closed MTF and HTF bars. None = not computed, and the bot
+    # Hilega-Milega buy rule on the newest closed MTF bar (owner 2026-12-11; was MTF and HTF). None = not computed, and the bot
     # takes no new buy touch (fail closed).
     hm_buy_ok: Optional[bool] = None
 
@@ -80,7 +80,8 @@ class SequenceStrategy:
                              aggressive_share=self.aggressive_share)
         if not results or len(ltf) == 0:
             return None
-        hm_ok = (hm_buy_ready(mtf["close"].tolist()) and hm_buy_ready(htf["close"].tolist()))
+        # Owner 2026-12-11: Hilega-Milega buy rule is checked on the MTF bars only (not HTF, not LTF).
+        hm_ok = hm_buy_ready(mtf["close"].tolist())
         return CycleView(results=results, newest_ltf_time=ltf.index[-1],
                          atr=float(atr_val) if atr_val is not None and atr_val > 0 else None,
                          hm_buy_ok=hm_ok)

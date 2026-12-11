@@ -404,13 +404,19 @@ sections 11.3 and 11.10. The ceilings are replaced by the symbol allocation and 
 - **Portfolio cap:** 5 % of equity across all symbols (settings.yaml cycle.portfolio_loss_ceiling = 0.05).
 - **Symbol allocation:** a percent of equity per symbol, from the portfolio engine. Reference 4 %
   (settings.yaml cycle.symbol_allocation_pct). Every budget below scales from it: at 1 %, each value is a quarter.
-- **Split of every level:** 5 equal slots of 20 % each: 3 AGGRESSIVE, then WAIT for the conservative touch,
-  then 2 CONSERVATIVE. The aggressive share is settings.yaml cycle.aggressive_share, default 0.60, allowed
+- **Split of every level (rules owner 2026-12-11):** 3 AGGRESSIVE slots first. There is no timer: once they
+  are used, the level WAITS for a conservative touch. A conservative touch at ANY point ends the aggressive
+  phase early (a touch before the 3rd aggressive OCL is not lost). Every later OCL at that level is
+  CONSERVATIVE. The conservative pool = 2 + unused aggressive slots (so 4 if only 1 aggressive was used),
+  and it gets its own (1 - share) of the parent PLUS the unused aggressive budget, split equally across the
+  pool. Total budget stays 100 % of the parent. The aggressive share is settings.yaml cycle.aggressive_share, default 0.60, allowed
   0.30 to 0.80 (refused outside; floor lowered from 0.50 by owner 2026-11-26). Dashboard Trade setup popup: "Aggressive share" field, 30 to 80 %.
-- **MTF level:** 5 HTF OCL slots of 0.8 % (symbol 4 %): 3 aggressive, wait for the MTF conservative key-level
-  touch, then 2 conservative. A slot fires when a new HTF OCL forms (a conservative touch arms the next one).
-- **HTF level (inside each HTF OCL):** 5 LTF OCL slots of 0.16 %: 3 aggressive, wait for the HTF conservative
-  key-level touch, then 2 conservative.
+- **MTF level:** 3 aggressive HTF OCL slots of 0.8 % (symbol 4 %, share 0.60). Then wait for the MTF conservative
+  key-level touch. A conservative touch ends the aggressive phase at once; later HTF OCLs take conservative slots
+  (pool 2 when all 3 aggressive were used = 0.8 % each; pool 4 when only 1 was used = 0.8 % each at 60 %).
+  A slot is taken when a new HTF OCL forms.
+- **HTF level (inside each HTF OCL):** 3 aggressive LTF OCL slots of 0.16 %, then the same rule with the HTF
+  conservative key-level touch.
 - **LTF level (each LTF OCL):** its budget splits 60/40 between its own aggressive touch and its own
   conservative touch of the same OCL (at the default: 0.096 % and 0.064 %). It uses the same aggressive share.
 - **Stop for every level:** HTF L (owner). Sizing: shares = floor(equity x budget / sizing stop) + carry, where the
@@ -462,10 +468,11 @@ Each step names the function that does it. The plain-English version is `docs/ST
 
 21. All MTF, HTF and LTF events are sorted by time. At equal times, higher-level events (`mtf_cons_touch`, `htf_ocl`, `htf_cons_touch`, `htf_invalidated`) come first.
 22. The planner gives each touch a decision: a stage, a budget fraction, or a refusal. Budgets at the 4 % reference and 60 % aggressive share:
-    - MTF level, one slot per new HTF OCL: 0.8 %. Five slots: three aggressive, then wait for the MTF conservative touch, then two conservative.
-    - HTF level, one slot per new LTF OCL inside an HTF OCL: 0.16 %. Five slots: three aggressive, then wait for the HTF conservative touch, then two conservative.
+    - MTF level, one slot per new HTF OCL: 0.8 % aggressive. After 3 aggressive: wait for the MTF conservative touch (no timer). A touch at any time ends the aggressive phase; the conservative pool is 2 + unused aggressive slots, split equally (0.8 % each at 60 % share in both cases).
+    - HTF level, one slot per new LTF OCL inside an HTF OCL: 0.16 % aggressive. Same rule with the HTF conservative touch.
+    - Hilega-Milega buy gate (owner 2026-12-11): a new buy touch is allowed only when the MTF bar passes RSI(9) > EMA(3) and RSI <= 30. HTF and LTF are not checked by this gate.
     - LTF leaf (the 0.16 % of each LTF OCL): 60 % to its aggressive touch (0.096 %), 40 % to its conservative touch (0.064 %).
-23. A conservative touch arms the next slot at its level (`SlotGate`). The next OCL to form takes the armed slot. Aggressive slots need no arming. Unused slot budget is forfeited.
+23. A conservative touch ends the aggressive phase at its level (`SlotGate`, owner 2026-12-11). Every later OCL at that level takes a conservative slot. The conservative pool = 2 + unused aggressive slots. Unused aggressive budget moves to the pool (it is no longer forfeited).
 24. Every decision is stored on each result (`tree_decisions`). A touch with no decision is refused.
 
 ### 15.5 Bot order building (`_scan_cycle`)
